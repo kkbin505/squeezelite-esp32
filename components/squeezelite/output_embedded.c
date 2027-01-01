@@ -32,6 +32,11 @@ extern void output_init_i2s(log_level level, char *device, unsigned output_buf_s
 extern bool output_volume_i2s(unsigned left, unsigned right); 
 extern void output_close_i2s(void); 
 
+// output_usb_uac.c
+extern void output_init_usb_uac(log_level level, char *device, unsigned output_buf_size, char *params,
+						  unsigned rates[], unsigned rate_delay, unsigned idle);
+extern void output_close_usb_uac(void);
+
 // controls.c
 extern void cli_controls_init(void);
 
@@ -96,6 +101,13 @@ void output_init_embedded(log_level level, char *device, unsigned output_buf_siz
 		output_init_bt(level, device, output_buf_size, params, rates, rate_delay, idle);
 	} else 
 #endif	
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+	if (strcasestr(device, "UAC") || strcasestr(device, "USB")) {
+		LOG_INFO("init USB UAC Host");
+		close_cb = &output_close_usb_uac;
+		output_init_usb_uac(level, device, output_buf_size, params, rates, rate_delay, idle);
+	} else
+#endif
 	{
 		LOG_INFO("init I2S/SPDIF");
 		close_cb = &output_close_i2s;
@@ -137,6 +149,12 @@ bool test_open(const char *device, unsigned rates[], bool userdef_rates) {
 							  44100, 32000, 24000, 22050, 16000, 
 							  12000, 11025, 8000, 0 };	
 		memcpy(rates, _rates, sizeof(_rates));
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+	} else if (!strcasecmp(device, "UAC") || !strcasecmp(device, "USB")) {
+		unsigned _rates[] = { 48000, 44100, 32000, 24000, 22050, 16000,
+							  12000, 11025, 8000, 0 };
+		memcpy(rates, _rates, sizeof(_rates));
+#endif
 	} else if (!strcasecmp(device, "SPDIF")) {
 		unsigned _rates[] = { 96000, 88200, 48000, 
 							  44100, 32000, 24000, 22050, 16000, 

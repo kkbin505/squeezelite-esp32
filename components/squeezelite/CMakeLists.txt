@@ -3,6 +3,10 @@ if(IDF_TARGET STREQUAL "esp32")
     set(target_requires "driver_bt")
 endif()
 
+if(IDF_TARGET STREQUAL "esp32s3")
+    list(APPEND target_requires usb_stream)
+endif()
+
 idf_component_register( SRC_DIRS . external ac101 tas57xx wm8978
 						INCLUDE_DIRS .  ac101 
 						PRIV_REQUIRES 	

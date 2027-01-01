@@ -13,7 +13,11 @@
 #include "esp_log.h"
 #include "esp_console.h"
 #include "esp_system.h"
+#if __has_include("esp_spi_flash.h")
 #include "esp_spi_flash.h"
+#else
+#include "esp_flash.h"
+#endif
 #include "driver/rtc_io.h"
 #include "driver/uart.h"
 #include "argtable3/argtable3.h"
@@ -113,6 +117,17 @@ void simple_restart()
 	vTaskDelay(750/ portTICK_PERIOD_MS);
     esp_restart();
 }
+static unsigned flash_size_mb(void)
+{
+#if __has_include("esp_spi_flash.h")
+    return spi_flash_get_chip_size() / (1024 * 1024);
+#else
+    uint32_t size = 0;
+    esp_flash_get_size(NULL, &size);
+    return size / (1024 * 1024);
+#endif
+}
+
 /* 'version' command */
 static int get_version(int argc, char **argv)
 {
@@ -130,7 +145,7 @@ static int get_version(int argc, char **argv)
 		info.features & CHIP_FEATURE_BLE ? "/BLE" : "",
 		info.features & CHIP_FEATURE_BT ? "/BT" : "",
 		info.features & CHIP_FEATURE_EMB_FLASH ? "/Embedded-Flash:" : "/External-Flash:",
-		spi_flash_get_chip_size() / (1024 * 1024), " MB", info.revision);
+		flash_size_mb(), " MB", info.revision);
     return 0;
 }
 

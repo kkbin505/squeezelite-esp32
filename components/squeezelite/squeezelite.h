@@ -39,6 +39,10 @@
 #define MODEL_NAME SqueezeLite
 #endif
 
+#if defined(ESP_PLATFORM) && !defined(CONFIG_ESP32_PTHREAD_TASK_PRIO_DEFAULT)
+#define CONFIG_ESP32_PTHREAD_TASK_PRIO_DEFAULT CONFIG_PTHREAD_TASK_PRIO_DEFAULT
+#endif
+
 #define QUOTE(name) #name
 #define STR(macro)  QUOTE(macro)
 #define MODEL_NAME_STRING STR(MODEL_NAME)

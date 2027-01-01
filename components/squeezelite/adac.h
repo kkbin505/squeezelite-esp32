@@ -10,7 +10,11 @@
  */
 
 #include "freertos/FreeRTOS.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "i2s_legacy_api.h"
+#else
 #include "driver/i2s.h"
+#endif
 #include "driver/i2c.h"
 
 typedef enum { ADAC_ON = 0, ADAC_STANDBY, ADAC_OFF } adac_power_e;

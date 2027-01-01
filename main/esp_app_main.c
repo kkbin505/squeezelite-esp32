@@ -18,7 +18,11 @@
 #include "driver/spi_master.h"
 #include "freertos/task.h"
 #include "esp_system.h"
+#if __has_include("esp_spi_flash.h")
 #include "esp_spi_flash.h"
+#else
+#include "esp_flash.h"
+#endif
 #include "esp_wifi.h"
 #include <esp_event.h>
 #include "nvs_flash.h"

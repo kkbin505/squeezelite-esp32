@@ -10,7 +10,11 @@
 
 #include "esp_system.h"
 #include "driver/i2c.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "i2s_legacy_api.h"
+#else
 #include "driver/i2s.h"
+#endif
 #include "driver/spi_master.h"
 #include "gpio_exp.h"
 #include "cJSON.h"

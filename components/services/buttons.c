@@ -20,7 +20,11 @@
 #include "esp_log.h"
 #include "esp_task.h"
 #include "driver/gpio.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "rmt_legacy_stub.h"
+#else
 #include "driver/rmt.h"
+#endif
 #include "gpio_exp.h"
 #include "buttons.h"
 #include "services.h"

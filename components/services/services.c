@@ -15,7 +15,11 @@
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "driver/i2c.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "rmt_legacy_stub.h"
+#else
 #include "driver/rmt.h"
+#endif
 #include "platform_config.h"
 #include "gpio_exp.h"
 #include "battery.h"
@@ -404,7 +408,7 @@ void services_init(void) {
 	ledc_timer_config_t pwm_timer = {
 		.duty_resolution = LEDC_TIMER_13_BIT,
 		.freq_hz = 5000,
-#ifdef CONFIG_IDF_TARGET_ESP32S3
+#if defined(CONFIG_IDF_TARGET_ESP32S3) || defined(CONFIG_IDF_TARGET_ESP32S31)
         .speed_mode = LEDC_LOW_SPEED_MODE,
 #else
 		.speed_mode = LEDC_HIGH_SPEED_MODE,

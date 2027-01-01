@@ -15,7 +15,11 @@
 extern "C" {
 #endif
 
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "rmt_legacy_stub.h"
+#else
 #include <driver/rmt.h>
+#endif
 #include <driver/gpio.h>
 #include "freertos/semphr.h"
 #include <stddef.h>

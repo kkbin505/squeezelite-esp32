@@ -13,7 +13,12 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
+#include "esp_idf_version.h"
 #include <esp_log.h>
+
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+#define gpio_pad_select_gpio(gpio) gpio_reset_pin(gpio)
+#endif
 
 #include "gds.h"
 #include "gds_private.h"

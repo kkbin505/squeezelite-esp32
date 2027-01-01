@@ -1,3 +1,9 @@
+if(IDF_TARGET STREQUAL "esp32s31")
+    set(s31_drivers esp_driver_uart esp_driver_gpio driver)
+else()
+    set(s31_drivers "")
+endif()
+
 idf_component_register( SRCS 
 							cmd_i2ctools.c
 							cmd_nvs.c
@@ -8,7 +14,7 @@ idf_component_register( SRCS
 							cmd_config.c
 						INCLUDE_DIRS .   
 						REQUIRES nvs_flash 
-						PRIV_REQUIRES console app_update tools services spi_flash  platform_config vfs pthread wifi-manager platform_config newlib  telnet display squeezelite tools)
+						PRIV_REQUIRES console app_update tools services spi_flash  platform_config vfs pthread wifi-manager platform_config newlib  telnet display squeezelite tools ${s31_drivers})
 
 set_source_files_properties(cmd_config.c
     PROPERTIES COMPILE_FLAGS

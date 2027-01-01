@@ -12,7 +12,9 @@
 #include "platform_config.h"
 #include "squeezelite.h"
 #include "equalizer.h"
+#if !CONFIG_IDF_TARGET_ESP32S31
 #include "esp_equalizer.h"
+#endif
 
 #define EQ_BANDS 10
 
@@ -109,10 +111,14 @@ void equalizer_init(void) {
  * close equalizer
  */
 void equalizer_close(void) {
+#if !CONFIG_IDF_TARGET_ESP32S31
 	if (equalizer.handle) {
 		esp_equalizer_uninit(equalizer.handle);
 		equalizer.handle = NULL;
 	}
+#else
+	equalizer.handle = NULL;
+#endif
 }
 
 /****************************************************************************************
@@ -199,7 +205,7 @@ void equalizer_set_loudness(uint8_t loudness) {
  * process equalizer
  */
 void equalizer_process(uint8_t *buf, uint32_t bytes) {
-#if BYTES_PER_FRAME == 4    
+#if BYTES_PER_FRAME == 4 && !CONFIG_IDF_TARGET_ESP32S31    
 	// don't want to process with output locked, so take the small risk to miss one parametric update
 	if (equalizer.update) {
         equalizer.update = false;

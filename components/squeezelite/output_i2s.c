@@ -33,7 +33,11 @@ sure that using rate_delay would fix that
 #include "squeezelite.h"
 #include "slimproto.h"
 #include "esp_pthread.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "i2s_legacy_api.h"
+#else
 #include "driver/i2s.h"
+#endif
 #include "driver/i2c.h"
 #include "driver/gpio.h"
 #include "perf_trace.h"

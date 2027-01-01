@@ -1,3 +1,7 @@
+if(IDF_TARGET STREQUAL "esp32s31")
+    # libesp_processing.a is an Xtensa prebuilt. Equalizer is a pass-through on S31.
+    idf_component_register()
+else()
 idf_component_register(	SRC_DIRS .
 						INCLUDE_DIRS .  inc 
 						)
@@ -8,3 +12,4 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-u pow")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u cos")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u sin")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u sqrt")
+endif()

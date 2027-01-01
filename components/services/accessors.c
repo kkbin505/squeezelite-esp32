@@ -18,16 +18,18 @@
 #include "cJSON.h"
 #include "driver/gpio.h"
 #include "stdbool.h"
+#if !CONFIG_IDF_TARGET_ESP32S31
 #include "driver/adc.h"
+#endif
 #include "esp_attr.h"
-#include "soc/spi_periph.h"
 #include "esp_err.h"
-#include "soc/rtc.h"
 #include "sdkconfig.h"
-#include "soc/efuse_periph.h"
 #include "driver/gpio.h"
+#if CONFIG_IDF_TARGET_ESP32
+#include "soc/spi_periph.h"
+#include "soc/rtc.h"
+#include "soc/efuse_periph.h"
 #include "driver/spi_common_internal.h"
-#if CONFIG_IDF_TARGET_ESP32   
 #include "esp32/rom/efuse.h"
 #endif
 #include "tools.h"
@@ -1183,11 +1185,13 @@ cJSON * get_gpio_list(bool refresh) {
 	if (bat_config) {
 		int channel = -1;
 		PARSE_PARAM(bat_config, "channel", '=', channel);
+#if !CONFIG_IDF_TARGET_ESP32S31
 		if(channel != -1){
 			if(adc1_pad_get_io_num(channel,&gpio_num )==ESP_OK){
 				cJSON_AddItemToArray(gpio_list,get_gpio_entry("bat","other",gpio_num,false));
 			}
 		}
+#endif
 		free(bat_config);
 	}
 	gpio_list=get_GPIO_nvs_list(gpio_list);

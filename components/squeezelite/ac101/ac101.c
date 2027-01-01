@@ -29,7 +29,11 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <driver/i2c.h>
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "i2s_legacy_api.h"
+#else
 #include <driver/i2s.h>
+#endif
 #include "adac.h"
 #include "ac101.h"
 

@@ -7,7 +7,11 @@
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "rmt_legacy_stub.h"
+#else
 #include "driver/rmt.h"
+#endif
 #include "globdefs.h"
 #include "monitor.h"
 #include "targets.h"

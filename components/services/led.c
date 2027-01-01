@@ -18,7 +18,11 @@
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "driver/ledc.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "rmt_legacy_stub.h"
+#else
 #include "driver/rmt.h"
+#endif
 #include "platform_config.h"
 #include "gpio_exp.h"
 #include "led.h"
@@ -29,7 +33,7 @@
 #define MAX_LED	8
 #define BLOCKTIME	10	// up to portMAX_DELAY
 
-#ifdef CONFIG_IDF_TARGET_ESP32S3
+#if defined(CONFIG_IDF_TARGET_ESP32S3) || defined(CONFIG_IDF_TARGET_ESP32S31)
 #define LEDC_SPEED_MODE LEDC_LOW_SPEED_MODE
 #else
 #define LEDC_SPEED_MODE LEDC_HIGH_SPEED_MODE

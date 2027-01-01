@@ -27,7 +27,11 @@
 #include <stdarg.h>
 #include "esp_secure_boot.h"
 #include "esp_flash_encrypt.h"
+#if __has_include("esp_spi_flash.h")
 #include "esp_spi_flash.h"
+#else
+#include "esp_flash.h"
+#endif
 #include "sdkconfig.h"
 #include "messaging.h"
 #include "esp_ota_ops.h"

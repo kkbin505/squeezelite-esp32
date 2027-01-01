@@ -14,7 +14,9 @@
 #include "freertos/timers.h"
 #include "esp_system.h"
 #include "esp_log.h"
+#if !CONFIG_IDF_TARGET_ESP32S31
 #include "driver/adc.h"
+#endif
 #include "battery.h"
 #include "platform_config.h"
 
@@ -62,13 +64,18 @@ uint8_t battery_level_svc(void) {
  * 
  */
 static void battery_callback(TimerHandle_t xTimer) {
+#if CONFIG_IDF_TARGET_ESP32S31
+	(void)xTimer;
+	return;
+#else
 	battery.sum += adc1_get_raw(battery.channel) * battery.scale / 4095.0;
 	if (++battery.count == 30) {
 		battery.avg = battery.sum / battery.count;
 		battery.sum = battery.count = 0;
 		if (battery_handler_svc) (battery_handler_svc)(battery.avg, battery.cells);
 		ESP_LOGI(TAG, "Voltage %.2fV", battery.avg);
-	}	
+	}
+#endif
 }
 
 /****************************************************************************************
@@ -91,12 +98,18 @@ void battery_svc_init(void) {
 		free(nvs_item);
 	}	
 
+#if CONFIG_IDF_TARGET_ESP32S31
+	/* Legacy ADC driver is gone on IDF 6. Report no battery until that is ported. */
+	battery.channel = -1;
+#endif
 	if (battery.channel != -1) {
+#if !CONFIG_IDF_TARGET_ESP32S31
 		adc1_config_width(ADC_WIDTH_BIT_12);
 		adc1_config_channel_atten(battery.channel, battery.attenuation);
 
 		battery.avg = adc1_get_raw(battery.channel) * battery.scale / 4095.0;    
 		battery.timer = xTimerCreate("battery", BATTERY_TIMER / portTICK_RATE_MS, pdTRUE, NULL, battery_callback);
+#endif
 		xTimerStart(battery.timer, portMAX_DELAY);
 		
 		ESP_LOGI(TAG, "Battery measure channel: %u, scale %f, atten %d, cells %u, avg %.2fV", battery.channel, battery.scale, battery.attenuation, battery.cells, battery.avg);		

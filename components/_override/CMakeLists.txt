@@ -19,6 +19,8 @@ if(IDF_TARGET STREQUAL esp32 AND IDF_VERSION_MAJOR EQUAL 4 AND IDF_VERSION_MINOR
                 COMMAND xtensa-esp32-elf-ar -d ${lib_dir}/driver/libdriver.a ${driver_obj}
                 VERBATIM
     )
+elseif(IDF_TARGET STREQUAL "esp32s31")
+    idf_component_register()
 else()
     message(STATUS "==> NO OVERRIDE <==")
 endif()

@@ -1,3 +1,8 @@
+if(IDF_TARGET STREQUAL "esp32s31")
+    # CSpot links the Xtensa codec libs. Enabled again after those are rebuilt.
+    idf_component_register()
+else()
+
 # this must be set *before* idf_component_register
 set(CMAKE_CXX_STANDARD 20)
 
@@ -33,4 +38,5 @@ set(BELL_EXTERNAL_CJSON "idf::json" CACHE STRING "provide own CJSON")
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/cspot ${CMAKE_CURRENT_BINARY_DIR}/cspot)
 target_link_libraries(${COMPONENT_LIB} PRIVATE cspot ${EXTRA_REQ_LIBS})
+endif()
 

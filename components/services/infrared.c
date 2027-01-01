@@ -13,7 +13,11 @@
 #include "freertos/task.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "rmt_legacy_stub.h"
+#else
 #include "driver/rmt.h"
+#endif
 #include "globdefs.h"
 #include "infrared.h"
 

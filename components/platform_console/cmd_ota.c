@@ -16,7 +16,11 @@
 #include "esp_console.h"
 #include "esp_system.h"
 #include "esp_sleep.h"
+#if __has_include("esp_spi_flash.h")
 #include "esp_spi_flash.h"
+#else
+#include "esp_flash.h"
+#endif
 #include "driver/rtc_io.h"
 #include "driver/uart.h"
 #include "argtable3/argtable3.h"

@@ -7,6 +7,7 @@
  */
 
 #include <pthread.h>
+#include <stdio.h>
 #include <netinet/in.h>
 #include "esp_attr.h"
 #include "esp_chip_info.h"
@@ -15,6 +16,13 @@
 #ifndef EXT_RAM_ATTR
 #define EXT_RAM_ATTR EXT_RAM_BSS_ATTR
 #endif
+
+/* ESP-IDF 6.1.1 writes one byte past the buffer, see s31/open_memstream.c */
+#ifdef __cplusplus
+extern "C"
+#endif
+FILE *squeezelite_open_memstream(char **buf, size_t *size);
+#define open_memstream squeezelite_open_memstream
 
 /* Bluedroid: secure simple pairing lost its option and is always on, others are renamed */
 #define CONFIG_BT_SSP_ENABLED 1

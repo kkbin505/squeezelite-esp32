@@ -74,7 +74,7 @@ static void bt_app_rc_ct_cb(esp_avrc_ct_cb_event_t event, esp_avrc_ct_cb_param_t
 static void bt_av_hdl_avrc_ct_evt(uint16_t event, void *p_param);
 
 /// callback function for A2DP source audio data stream
-static void a2d_app_heart_beat(void *arg);
+static void a2d_app_heart_beat(TimerHandle_t arg);
 
 /// A2DP application state machine
 static void bt_app_av_sm_hdlr(uint16_t event, void *param);
@@ -292,6 +292,11 @@ void hal_bluetooth_stop(void) {
 
 static void bt_app_a2d_cb(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *param)
 {
+    // the state machine only knows these, ESP-IDF 6 reports more (codec capabilities, delay...)
+    if (event > ESP_A2D_MEDIA_CTRL_ACK_EVT) {
+        ESP_LOGD(TAG, "Ignoring A2DP event %d", event);
+        return;
+    }
     bt_app_work_dispatch(bt_app_av_sm_hdlr, event, param, sizeof(esp_a2d_cb_param_t), NULL);
 }
 
@@ -406,7 +411,7 @@ int heart_beat_delay[] = {
     1000
 };
 
-static void a2d_app_heart_beat(void *arg)
+static void a2d_app_heart_beat(TimerHandle_t arg)
 {
     bt_app_work_dispatch(bt_app_av_sm_hdlr, BT_APP_HEART_BEAT_EVT, NULL, 0, NULL);
     int tmrduration=heart_beat_delay[bt_app_source_a2d_state];
@@ -746,7 +751,7 @@ static void bt_av_hdl_stack_evt(uint16_t event, void *p_param)
 
         /* create and start heart beat timer */
         int tmr_id = 0;
-        s_tmr = xTimerCreate("connTmr", ( prev_duration/ portTICK_RATE_MS),pdFALSE, (void *)tmr_id, a2d_app_heart_beat);        
+        s_tmr = xTimerCreate("connTmr", ( prev_duration/ portTICK_PERIOD_MS),pdFALSE, (void *)tmr_id, a2d_app_heart_beat);        
         xTimerStart(s_tmr, portMAX_DELAY);
         break;
     }

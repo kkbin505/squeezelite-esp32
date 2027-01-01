@@ -61,7 +61,7 @@ project(recovery)
 
 # give our own components the names that ESP-IDF 6 dropped
 if(IDF_TARGET STREQUAL "esp32s31")
-	foreach(component display led_strip platform_config platform_console services squeezelite squeezelite-ota 
+	foreach(component display driver_bt led_strip platform_config platform_console services squeezelite squeezelite-ota 
 			targets telnet tools wifi-manager main app_recovery app_squeezelite)
 		target_compile_options(__idf_${component} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:SHELL:-include ${CMAKE_SOURCE_DIR}/components/tools/idf6_compat.h>")
 		# uint32_t is "unsigned long" on RISC-V, so %u and %x trigger harmless warnings

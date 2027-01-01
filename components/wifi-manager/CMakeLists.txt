@@ -1,7 +1,7 @@
 set( WEBPACK_DIR webapp/webpack/dist )
 
 # for the forgetful, REQUIRES cannot use CONFIG_XXX due to parsing order
-if(IDF_TARGET STREQUAL "esp32")
+if(IDF_TARGET STREQUAL "esp32" OR IDF_TARGET STREQUAL "esp32s31")
     set(target_requires "driver_bt")
 endif()
 

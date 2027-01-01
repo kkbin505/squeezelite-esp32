@@ -16,6 +16,11 @@
 #define EXT_RAM_ATTR EXT_RAM_BSS_ATTR
 #endif
 
+/* Bluedroid: secure simple pairing lost its option and is always on, others are renamed */
+#define CONFIG_BT_SSP_ENABLED 1
+#define ESP_A2D_MEDIA_CTRL_STOP ESP_A2D_MEDIA_CTRL_SUSPEND
+#define esp_bt_dev_set_device_name esp_bt_gap_set_device_name
+
 /* renamed in the Wi-Fi driver */
 #define WIFI_BW_HT20 WIFI_BW20
 

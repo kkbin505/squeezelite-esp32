@@ -1,5 +1,5 @@
 if(IDF_TARGET STREQUAL "esp32s31")
-    set(s31_drivers esp_driver_gpio esp_driver_spi)
+    set(s31_drivers esp_driver_gpio esp_driver_spi spi_flash app_update esp_app_format nvs_flash)
 else()
     set(s31_drivers "")
 endif()

@@ -40,7 +40,8 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     wm8978/wm8978.c
                             INCLUDE_DIRS .  ac101
                             PRIV_REQUIRES
-                                    newlib
+                                    esp_libc
+                                    esp_wifi
                                     esp_common
                                     platform_config
                                     services

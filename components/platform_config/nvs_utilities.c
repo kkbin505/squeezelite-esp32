@@ -1,4 +1,5 @@
 #include "nvs_utilities.h"
+#include "esp_idf_version.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -100,13 +101,31 @@ void initialize_nvs() {
 	ESP_LOGD(TAG,  "nvs init completed");
 }
 
+// ESP-IDF 5 changed the iterator functions to return an error code
+static nvs_iterator_t entry_find(const char* partition) {
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+    nvs_iterator_t it = NULL;
+    return nvs_entry_find(partition, NULL, NVS_TYPE_ANY, &it) == ESP_OK ? it : NULL;
+#else
+    return nvs_entry_find(partition, NULL, NVS_TYPE_ANY);
+#endif
+}
+
+static nvs_iterator_t entry_next(nvs_iterator_t it) {
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+    return nvs_entry_next(&it) == ESP_OK ? it : NULL;
+#else
+    return nvs_entry_next(it);
+#endif
+}
+
 esp_err_t nvs_load_config() {
     nvs_entry_info_t info;
     esp_err_t err = ESP_OK;
     size_t malloc_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     size_t malloc_spiram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
 
-    nvs_iterator_t it = nvs_entry_find(settings_partition, NULL, NVS_TYPE_ANY);
+    nvs_iterator_t it = entry_find(settings_partition);
     if (it == NULL) {
         ESP_LOGW(TAG, "empty nvs partition %s, namespace %s", settings_partition, current_namespace);
     }
@@ -147,7 +166,7 @@ esp_err_t nvs_load_config() {
 				free(value);
 			}
         }
-        it = nvs_entry_next(it);
+        it = entry_next(it);
     }
     char* json_string = config_alloc_get_json(false);
     if (json_string != NULL) {

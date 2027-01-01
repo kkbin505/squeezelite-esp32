@@ -169,7 +169,7 @@ const eth_config_t * config_eth_get_from_str(char* config ){
 	eth_config.host = spi_system_host;
 	eth_config.valid = true;
 
-	if(!eth_config.model || strlen(eth_config.model)==0){
+	if(strlen(eth_config.model)==0){
 		eth_config.valid = false;
 		return &eth_config;
 	}
@@ -918,8 +918,7 @@ cJSON * get_eth_GPIO(cJSON * list){
 	if(!llist){
 		llist = cJSON_CreateArray();
 	}	
-	spi_host_device_t spi_host;
-	const eth_config_t * eth_config = config_eth_get(&spi_host);
+	const eth_config_t * eth_config = config_eth_get();
 	#if defined(CONFIG_ETH_CONFIG)
 		bool fixed = strlen(CONFIG_ETH_CONFIG)>0;
 	#else

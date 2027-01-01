@@ -3,11 +3,14 @@
 #endif
 #include "network_wifi.h"
 #include <string.h>
+#include <sys/queue.h>
 #include "cJSON.h"
 #include "dns_server.h"
 #include "esp_event.h"
+#include "esp_idf_version.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "esp_wifi_types.h"
 #include "lwip/sockets.h"
@@ -196,7 +199,7 @@ esp_err_t network_wifi_add_ap_from_sta_copy(const wifi_sta_config_t* sta) {
         ESP_LOGE(TAG, "Invalid access point entry");
         return ESP_ERR_INVALID_ARG;
     }
-    if (!sta->ssid || strlen((char*)sta->ssid) == 0) {
+    if (strlen((char*)sta->ssid) == 0) {
         ESP_LOGE(TAG, "Invalid access point ssid");
         return ESP_ERR_INVALID_ARG;
     }
@@ -573,7 +576,12 @@ void network_wifi_load_known_access_points() {
         ESP_LOGW(TAG, "Access points already loaded");
         return;
     }
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+    nvs_iterator_t it = NULL;
+    if (nvs_entry_find(NVS_DEFAULT_PART_NAME, ap_list_nsv_namespace, NVS_TYPE_ANY, &it) != ESP_OK) it = NULL;
+#else
     nvs_iterator_t it = nvs_entry_find(NVS_DEFAULT_PART_NAME, ap_list_nsv_namespace, NVS_TYPE_ANY);
+#endif
     if (it == NULL) {
         ESP_LOGW(TAG, "No known access point found");
         return;
@@ -590,7 +598,11 @@ void network_wifi_load_known_access_points() {
             }
             FREE_AND_NULL(value);
         }
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+        if (nvs_entry_next(&it) != ESP_OK) it = NULL;
+#else
         it = nvs_entry_next(it);
+#endif
     } while (it != NULL);
 
     return;

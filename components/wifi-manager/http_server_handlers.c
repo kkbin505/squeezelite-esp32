@@ -94,7 +94,7 @@ char * http_alloc_get_socket_address(httpd_req_t *req, u8_t local, in_port_t * p
 	socklen_t len;
 	union sockaddr_aligned addr;
 	len = sizeof(addr);
-	ip_addr_t * ip_addr=NULL;
+	const void * ip_addr=NULL;
 	char * ipstr = malloc_init_external(INET6_ADDRSTRLEN);
 	typedef int (*getaddrname_fn_t)(int s, struct sockaddr *name, socklen_t *namelen);
 	getaddrname_fn_t get_addr = NULL;
@@ -113,14 +113,15 @@ char * http_alloc_get_socket_address(httpd_req_t *req, u8_t local, in_port_t * p
 	}
 	else {
 		if (addr.sin.sin_family!= AF_INET) {
-			ip_addr = (ip_addr_t *)&(addr.sin6.sin6_addr);
+			ip_addr = &addr.sin6.sin6_addr;
 			inet_ntop(addr.sa.sa_family, ip_addr, ipstr, INET6_ADDRSTRLEN);
 			ESP_LOGV_LOC(TAG,"Processing an IPV6 address : %s", ipstr);
 			*portl =  addr.sin6.sin6_port;
-			unmap_ipv4_mapped_ipv6(ip_2_ip4(ip_addr), ip_2_ip6(ip_addr));
+			// the last 4 bytes of an IPv4-mapped IPv6 address are the IPv4 address
+			ip_addr = (const uint8_t *)&addr.sin6.sin6_addr + 12;
 		}
 		else {
-			ip_addr = (ip_addr_t *)&(addr.sin.sin_addr);
+			ip_addr = &addr.sin.sin_addr;
 			inet_ntop(addr.sa.sa_family, ip_addr, ipstr, INET6_ADDRSTRLEN);
 			ESP_LOGV_LOC(TAG,"Processing an IPV6 address : %s", ipstr);
 			*portl =  addr.sin.sin_port;

@@ -15,6 +15,12 @@
 #include "esp_log.h"
 #include "esp_console.h"
 #include "esp_vfs_dev.h"
+#if __has_include("driver/uart_vfs.h")
+#include "driver/uart_vfs.h"
+#define esp_vfs_dev_uart_port_set_rx_line_endings uart_vfs_dev_port_set_rx_line_endings
+#define esp_vfs_dev_uart_port_set_tx_line_endings uart_vfs_dev_port_set_tx_line_endings
+#define esp_vfs_dev_uart_use_driver uart_vfs_dev_use_driver
+#endif
 #include "driver/uart.h"
 #include "linenoise/linenoise.h"
 #include "argtable3/argtable3.h"
@@ -30,9 +36,11 @@
 
 #include "messaging.h"
 
+#if __has_include("config.h")
 #include "config.h"
+#endif
 static pthread_t thread_console;
-static void * console_thread();
+static void * console_thread(void *arg);
 void console_start();
 static const char * TAG = "console";
 extern bool bypass_network_manager;
@@ -448,7 +456,7 @@ static esp_err_t run_command(char * line){
 	return err;
 }
 
-static void * console_thread() {
+static void * console_thread(void *arg) {
 	if(!is_recovery_running){
 		MEMTRACE_PRINT_DELTA_MESSAGE("Running autoexec");
 		process_autoexec();

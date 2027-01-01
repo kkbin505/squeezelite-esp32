@@ -59,6 +59,16 @@ endif()
 
 project(recovery)
 
+# give our own components the names that ESP-IDF 6 dropped
+if(IDF_TARGET STREQUAL "esp32s31")
+	foreach(component display led_strip platform_config platform_console services squeezelite squeezelite-ota 
+			targets telnet tools wifi-manager main app_recovery app_squeezelite)
+		target_compile_options(__idf_${component} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:SHELL:-include ${CMAKE_SOURCE_DIR}/components/tools/idf6_compat.h>")
+		# uint32_t is "unsigned long" on RISC-V, so %u and %x trigger harmless warnings
+		target_compile_options(__idf_${component} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:-Wno-error=format>")
+	endforeach()
+endif()
+
 # we need own "esp_app_desc" to take precedence
 add_custom_command(
 			TARGET recovery.elf
@@ -75,15 +85,31 @@ set_target_properties(recovery.elf PROPERTIES LINK_LIBRARIES "${BCA};idf::app_re
 # create files with size for recovery 
 # build_size(recovery)
 
+# ESP-IDF 6 keeps the esptool command line in component properties
+if(IDF_TARGET STREQUAL "esp32s31")
+	idf_component_get_property(elf2image_cmd esptool_py ESPTOOLPY_CMD)
+	idf_component_get_property(elf2image_args esptool_py ESPTOOL_PY_ELF2IMAGE_ARGS)
+else()
+	set(elf2image_cmd ${ESPTOOLPY})
+	set(elf2image_args ${ESPTOOLPY_FLASH_OPTIONS} ${ESPTOOLPY_ELF2IMAGE_OPTIONS})
+endif()
+
 # build squeezelite, add app_squeezelite to the link
 add_executable(squeezelite.elf "CMakeLists.txt")
 add_dependencies(squeezelite.elf recovery.elf)
 set_target_properties(squeezelite.elf PROPERTIES LINK_LIBRARIES "${BCA};idf::app_squeezelite;-Wl,--Map=${BUILD_DIR}/squeezelite.map,--wrap=esp_panic_handler")
+if(IDF_TARGET STREQUAL "esp32s31")
+	# ESP-IDF 6 sets --gc-sections and others on the recovery.elf target itself
+	get_target_property(link_options recovery.elf LINK_OPTIONS)
+	list(TRANSFORM link_options REPLACE "recovery[.]map" "squeezelite.map")
+	get_target_property(link_depends recovery.elf LINK_DEPENDS)
+	set_target_properties(squeezelite.elf PROPERTIES LINK_OPTIONS "${link_options}" LINK_DEPENDS "${link_depends}")
+endif()
 add_custom_command(
 			TARGET squeezelite.elf
 			POST_BUILD 
 			COMMAND ${CMAKE_COMMAND} -E echo "Generating ${BUILD_DIR}/squeezelite.bin"
-			COMMAND ${ESPTOOLPY} elf2image ${ESPTOOLPY_FLASH_OPTIONS} ${ESPTOOLPY_ELF2IMAGE_OPTIONS} -o "squeezelite.bin" "squeezelite.elf"
+			COMMAND ${elf2image_cmd} elf2image ${elf2image_args} -o "squeezelite.bin" "squeezelite.elf"
 	        VERBATIM
 )
 

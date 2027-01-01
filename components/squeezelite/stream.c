@@ -225,7 +225,7 @@ static void stream_ogg(size_t n) {
 				ogg.data = (u8_t*) &ogg.header;
 				ogg.match = 0;
 			} else {
-                if (!ogg.match) LOG_INFO("OggS not at expected position %zu/%zu", pos, n);
+				if (!ogg.match) LOG_INFO("OggS not at expected position %zu/%zu", pos, n);
 				return;
 			}
 			break;
@@ -318,7 +318,7 @@ static void stream_ogg(size_t n) {
 	}
 }
 
-static void *stream_thread() {
+static void *stream_thread(void *arg) {
 
 	while (running) {
 

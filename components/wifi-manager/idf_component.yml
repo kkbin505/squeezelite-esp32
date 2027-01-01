@@ -1,0 +1,6 @@
+dependencies:
+  # mDNS left ESP-IDF in version 5
+  espressif/mdns:
+    version: "^1.8.0"
+    rules:
+      - if: "idf_version >=5.0"

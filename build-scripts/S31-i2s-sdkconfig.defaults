@@ -1,12 +1,13 @@
 # ESP32-S31 fragment for PR1. Use it as:
-#   idf.py -D SDKCONFIG_DEFAULTS=build-scripts/S31-i2s-sdkconfig.defaults set-target esp32s31
-# set-target writes CONFIG_IDF_TARGET. Do not copy this over the S3 defaults.
+#   idf.py -B build/s31 -D SDKCONFIG=build/s31.sdkconfig -D SDKCONFIG_DEFAULTS=build-scripts/S31-i2s-sdkconfig.defaults -D IDF_TARGET=esp32s31 build
+# Needs ESP-IDF 6.1 or later. The separate SDKCONFIG keeps the tracked sdkconfig (ESP32-S3) untouched.
+# Do not copy this over the S3 defaults.
 # Bluetooth, AirPlay and Spotify stay off until their own PRs.
 
 CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-s31.csv"
 
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y

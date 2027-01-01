@@ -28,14 +28,18 @@
 #include <string.h>
 #include "sdkconfig.h"
 #include "freertos/ringbuf.h"
+#if __has_include("esp_app_trace.h")
 #include "esp_app_trace.h"
+#endif
 #include "telnet.h"
 #include "esp_vfs.h"
 #include "esp_vfs_dev.h"
 #include "esp_attr.h"
 #include "soc/uart_struct.h"
 #include "driver/uart.h"
+#if __has_include("config.h")
 #include "config.h"
+#endif
 #include "nvs_utilities.h"
 #include "platform_esp32.h"
 #include "messaging.h"

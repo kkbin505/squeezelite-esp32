@@ -1,7 +1,14 @@
 idf_build_get_property(idf_path IDF_PATH)
+if(IDF_TARGET STREQUAL "esp32s31")
+    set(newlib esp_libc)
+    set(s31_requires esp_app_format)
+else()
+    set(newlib newlib)
+endif()
+
 idf_component_register( SRCS cmd_squeezelite.c 
 						INCLUDE_DIRS . 
-						PRIV_REQUIRES spi_flash bootloader_support  partition_table bootloader_support console codecs squeezelite newlib pthread tools platform_config display tools services)
+						PRIV_REQUIRES spi_flash bootloader_support  partition_table bootloader_support console codecs squeezelite ${newlib} pthread tools platform_config display tools services ${s31_requires})
 						
 
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--undefined=feof")

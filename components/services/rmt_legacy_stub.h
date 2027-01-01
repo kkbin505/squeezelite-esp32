@@ -70,14 +70,17 @@ typedef struct {
     };
 } rmt_config_t;
 
-typedef union {
-    struct {
-        uint32_t duration0 : 15;
-        uint32_t level0 : 1;
-        uint32_t duration1 : 15;
-        uint32_t level1 : 1;
+/* same nesting as the original so that existing initializers still match */
+typedef struct {
+    union {
+        struct {
+            uint32_t duration0 : 15;
+            uint32_t level0 : 1;
+            uint32_t duration1 : 15;
+            uint32_t level1 : 1;
+        };
+        uint32_t val;
     };
-    uint32_t val;
 } rmt_item32_t;
 
 #define RMT_DEFAULT_CONFIG_TX(gpio, channel_id) \
@@ -123,6 +126,13 @@ static inline esp_err_t rmt_driver_install(rmt_channel_t channel, size_t rx_buf_
     (void)channel;
     (void)rx_buf_size;
     (void)intr_alloc_flags;
+    return ESP_OK;
+}
+
+static inline esp_err_t rmt_set_mem_block_num(rmt_channel_t channel, uint8_t rmt_mem_num)
+{
+    (void)channel;
+    (void)rmt_mem_num;
     return ESP_OK;
 }
 

@@ -52,6 +52,11 @@ endfunction()
 # manually add the 2 versions for application: recovery and squeezelite
 set(EXTRA_COMPONENT_DIRS components/platform_console/app_recovery components/platform_console/app_squeezelite  )
 
+# the vendored esp-dsp is Xtensa assembly and cannot be built for the RISC-V S31
+if(IDF_TARGET STREQUAL "esp32s31")
+	list(APPEND EXCLUDE_COMPONENTS esp-dsp)
+endif()
+
 project(recovery)
 
 # we need own "esp_app_desc" to take precedence

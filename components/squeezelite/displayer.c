@@ -8,7 +8,10 @@
 
 #include <ctype.h>
 #include <math.h>
+#include "sdkconfig.h"
+#if !CONFIG_IDF_TARGET_ESP32S31
 #include "esp_dsp.h"
+#endif
 #include "squeezelite.h"
 #include "slimproto.h"
 #include "display.h"
@@ -365,8 +368,10 @@ bool sb_displayer_init(void) {
 	// inform LMS of our screen/led dimensions
 	sendSETD(GDS_GetWidth(display), GDS_GetHeight(display), led_visu.config);
 	
+#if !CONFIG_IDF_TARGET_ESP32S31
 	dsps_fft2r_init_fc32(meters.fft, FFT_LEN);
 	dsps_wind_hann_f32(meters.hanning, FFT_LEN);
+#endif
 		
 	// create displayer management task
 	displayer.mutex = xSemaphoreCreateMutex();
@@ -1064,7 +1069,8 @@ static void displayer_update(void) {
 			}	
 		}
 		
-		// calculate data for spectrum
+#if !CONFIG_IDF_TARGET_ESP32S31
+		// calculate data for spectrum (the vendored esp-dsp is Xtensa only, so samples stay at 0 on S31)
 		if (mode & VISU_SPECTRUM) {
 			s16_t *iptr = (s16_t*) visu_export.buffer + (BYTES_PER_FRAME / 4) - 1;
 			// on xtensa/esp32 the floating point FFT takes 1/2 cycles of the fixed point
@@ -1079,6 +1085,7 @@ static void displayer_update(void) {
 			dsps_fft2r_fc32_ae32(meters.samples, FFT_LEN);
 			dsps_bit_rev_fc32_ansi(meters.samples, FFT_LEN);
 		}	
+#endif
 		
 	} 
 		

@@ -32,6 +32,7 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     resample.c
                                     slimproto.c
                                     stream.c
+                                    tone.c
                                     utils.c
                                     s31/i2s_legacy_s31.c
                                     external/dac_external.c

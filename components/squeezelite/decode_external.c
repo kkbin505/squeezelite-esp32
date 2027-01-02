@@ -20,7 +20,9 @@
 
 #if CONFIG_BT_SINK
 #include "bt_app_sink.h"
+#include "tone.h"
 static bool enable_bt_sink;
+static bool bt_connected;
 #endif
 
 #if CONFIG_CSPOT_SINK
@@ -133,6 +135,11 @@ static void bt_sink_data_handler(const uint8_t *data, uint32_t len) {
  */
 static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args) 
 {
+	// a failed connection attempt also ends with a disconnected event
+	bool was_connected = bt_connected;
+	if (cmd == BT_SINK_CONNECTED) bt_connected = true;
+	else if (cmd == BT_SINK_DISCONNECTED) bt_connected = false;
+
 	// don't LOCK_O as there is always a chance that LMS takes control later anyway
 	if (output.external != DECODE_BT && output.state > OUTPUT_STOPPED) {
 		LOG_WARN("Cannot use BT sink while LMS/AirPlay/CSpot are controlling player %d", output.external);
@@ -144,6 +151,14 @@ static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args)
 	if (cmd != BT_SINK_VOLUME) LOCK_O;
 		
 	switch(cmd) {
+	case BT_SINK_CONNECTED:
+		LOG_INFO("BT connected");
+		if (!was_connected) tone_play(TONE_CONNECTED);
+		break;
+	case BT_SINK_DISCONNECTED:
+		LOG_INFO("BT disconnected");
+		if (was_connected) tone_play(TONE_DISCONNECTED);
+		break;
 	case BT_SINK_AUDIO_STARTED:
 		_buf_flush(outputbuf);
 		_buf_limit(outputbuf, 0);

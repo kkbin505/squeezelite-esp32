@@ -406,7 +406,10 @@ static void rtsp_thread(void *arg) {
 		if (n > 0) res = handle_rtsp(ctx, sock);
 
 		if (n < 0 || !res || ctx->abort) {
+			// without a TEARDOWN, the player must still be released
+			bool active = ctx->rtp != NULL;
 			cleanup_rtsp(ctx, true);
+			if (active) ctx->cmd_cb(RAOP_STOP);
 			closesocket(sock);
 			LOG_INFO("RTSP close %u", sock);
 			sock = -1;

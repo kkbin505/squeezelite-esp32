@@ -459,7 +459,7 @@ void output_init_i2s(log_level level, char *device, unsigned output_buf_size, ch
     services_sleep_setsleeper(i2s_idle_callback);
     
 	// level of connection tones
-	p = config_alloc_get_default(NVS_TYPE_STR, "bt_tone_volume", "20", 0);
+	p = config_alloc_get_default(NVS_TYPE_STR, "bt_tone_volume", "7", 0);
 	if (p) tone_set_level(atoi(p));
 	free(p);
 

@@ -11,8 +11,8 @@
 #include "tone.h"
 
 #define TWO_PI		6.2831853f
-#define ATTACK_MS	5
-#define RELEASE_MS	15
+#define ATTACK_MS	12
+#define RELEASE_MS	30
 
 // a frequency of 0 is a silence and a duration of 0 is the end
 typedef struct {
@@ -22,12 +22,12 @@ typedef struct {
 /* The leading silence gives time to the DAC to unmute when clocks have just been started.
  * The trailing one pushes the last note out of the DMA buffers (140 ms at 44.1 kHz) before
  * the output can be stopped. */
-static const note_t connected[] = { {0, 200}, {523, 110}, {659, 110}, {784, 260}, {0, 300}, {0, 0} };
-static const note_t disconnected[] = { {0, 200}, {784, 150}, {523, 300}, {0, 300}, {0, 0} };
+static const note_t connected[] = { {0, 200}, {262, 110}, {330, 110}, {392, 260}, {0, 300}, {0, 0} };
+static const note_t disconnected[] = { {0, 200}, {392, 110}, {330, 110}, {262, 260}, {0, 300}, {0, 0} };
 
 static atomic_int requested;
 static atomic_bool playing;
-static atomic_int level = 20;
+static atomic_int level = 7;
 
 // only used by the output task
 static const note_t *note;
@@ -85,7 +85,7 @@ void tone_mix(void *buf, size_t frames, unsigned sample_rate, int bytes_per_fram
 			if (length - position < release) envelope *= (float) (length - position) / release;
 
 			// some 2nd harmonic for a softer, bell-like sound
-			float sample = gain * envelope * (0.8f * sinf(phase) + 0.2f * sinf(2 * phase));
+			float sample = gain * envelope * (0.9f * sinf(phase) + 0.1f * sinf(2 * phase));
 			phase += TWO_PI * note->freq / sample_rate;
 			if (phase >= TWO_PI) phase -= TWO_PI;
 

@@ -4,9 +4,7 @@ from __future__ import absolute_import
 import os.path
 import sys
 
-import pkg_resources
-
-from ._utils import has_grpcio_protoc, invoke_protoc
+from ._utils import grpcio_proto_include, has_grpcio_protoc, invoke_protoc
 
 dirname = os.path.dirname(__file__)
 protosrc = os.path.join(dirname, "nanopb.proto")
@@ -26,7 +24,7 @@ if os.path.isfile(protosrc):
         if has_grpcio_protoc():
             # grpcio-tools has an extra CLI argument
             # from grpc.tools.protoc __main__ invocation.
-            _builtin_proto_include = pkg_resources.resource_filename('grpc_tools', '_proto')
+            _builtin_proto_include = grpcio_proto_include()
 
             cmd.append("-I={}".format(_builtin_proto_include))
         try:

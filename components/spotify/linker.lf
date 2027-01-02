@@ -1,4 +1,7 @@
 [mapping:cspot]
 archive: libcspot.a
 entries:
-    * (extram_bss)
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+    else:
+        * (default)

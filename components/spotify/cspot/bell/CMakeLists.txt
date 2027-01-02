@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8.12)
+cmake_minimum_required(VERSION 3.5)
 cmake_policy(SET CMP0077 NEW)
 
 project(bell)
@@ -107,6 +107,9 @@ list(APPEND EXTRA_INCLUDES "main/platform")
 # Add platform specific sources
 if(ESP_PLATFORM)
     file(GLOB ESP_PLATFORM_SOURCES "main/platform/esp/*.cpp" "main/platform/esp/*.c" "main/asm/biquad_f32_ae32.S")
+    if(CONFIG_IDF_TARGET_ARCH_RISCV)
+        list(FILTER ESP_PLATFORM_SOURCES EXCLUDE REGEX "ae32\\.S$")
+    endif()
     list(APPEND SOURCES ${ESP_PLATFORM_SOURCES})
 endif()
 

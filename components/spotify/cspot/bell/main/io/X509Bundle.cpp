@@ -1,5 +1,23 @@
 #include "X509Bundle.h"
 
+#include <mbedtls/version.h>
+
+#if defined(ESP_PLATFORM) && MBEDTLS_VERSION_MAJOR >= 4
+
+// What is needed to verify a certificate "by hand" is private in mbedtls 4, so
+// use the root certificates and the verification that come with ESP-IDF
+#include "esp_crt_bundle.h"
+
+void bell::X509Bundle::attach(mbedtls_ssl_config* conf) {
+  esp_crt_bundle_attach(conf);
+}
+
+bool bell::X509Bundle::shouldVerify() {
+  return true;
+}
+
+#else
+
 #include <mbedtls/md.h>    // for mbedtls_md, mbedtls_md_get_size
 #include <mbedtls/pk.h>    // for mbedtls_pk_can_do, mbedtls_pk_pa...
 #include <mbedtls/ssl.h>   // for mbedtls_ssl_conf_ca_chain, mbedt...
@@ -213,3 +231,5 @@ void bell::X509Bundle::attach(mbedtls_ssl_config* conf) {
 bool bell::X509Bundle::shouldVerify() {
   return s_should_verify_certs;
 }
+
+#endif

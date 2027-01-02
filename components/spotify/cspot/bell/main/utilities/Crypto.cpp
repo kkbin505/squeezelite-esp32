@@ -1,10 +1,19 @@
 #include "Crypto.h"
 
 #include <mbedtls/base64.h>    // for mbedtls_base64_encode, mbedtls_base64_...
+#include <mbedtls/version.h>
+#if MBEDTLS_VERSION_MAJOR >= 4
+// PSA has no 768 bits Diffie-Hellman group, so big numbers are still needed
+#define MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS
+#include <mbedtls/private/bignum.h>
+#include <psa/crypto.h>
+#include <algorithm>
+#else
 #include <mbedtls/bignum.h>    // for mbedtls_mpi_free, mbedtls_mpi_init
 #include <mbedtls/ctr_drbg.h>  // for mbedtls_ctr_drbg_free, mbedtls_ctr_drb...
 #include <mbedtls/entropy.h>   // for mbedtls_entropy_free, mbedtls_entropy_...
 #include <mbedtls/pkcs5.h>     // for mbedtls_pkcs5_pbkdf2_hmac
+#endif
 #include <cstdint>             // for uint8_t
 #include <stdexcept>           // for runtime_error
 
@@ -14,6 +23,13 @@ extern "C" {
 
 static unsigned char DHGenerator[1] = {2};
 
+#if MBEDTLS_VERSION_MAJOR >= 4
+CryptoMbedTLS::CryptoMbedTLS() {
+  psa_crypto_init();
+}
+
+CryptoMbedTLS::~CryptoMbedTLS() {}
+#else
 CryptoMbedTLS::CryptoMbedTLS() {}
 
 CryptoMbedTLS::~CryptoMbedTLS() {
@@ -21,6 +37,7 @@ CryptoMbedTLS::~CryptoMbedTLS() {
     mbedtls_aes_free(&aesCtx);
   }
 }
+#endif
 
 std::vector<uint8_t> CryptoMbedTLS::base64Decode(const std::string& data) {
   // Calculate max decode length
@@ -55,7 +72,11 @@ std::string CryptoMbedTLS::base64Encode(const std::vector<uint8_t>& data) {
 void CryptoMbedTLS::sha1Init() {
   // Init mbedtls md context, pick sha1
   mbedtls_md_init(&sha1Context);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  mbedtls_md_setup(&sha1Context, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 0);
+#else
   mbedtls_md_setup(&sha1Context, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 1);
+#endif
   mbedtls_md_starts(&sha1Context);
 }
 
@@ -85,11 +106,33 @@ std::vector<uint8_t> CryptoMbedTLS::sha1HMAC(
     const std::vector<uint8_t>& inputKey, const std::vector<uint8_t>& message) {
   std::vector<uint8_t> digest(20);  // SHA1 digest size
 
+#if MBEDTLS_VERSION_MAJOR >= 4
+  psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+  psa_key_id_t keyId = PSA_KEY_ID_NULL;
+  size_t size = 0;
+
+  psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
+  psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE);
+  psa_set_key_algorithm(&attributes, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+
+  psa_status_t status =
+      psa_import_key(&attributes, inputKey.data(), inputKey.size(), &keyId);
+  if (status == PSA_SUCCESS)
+    status = psa_mac_compute(keyId, PSA_ALG_HMAC(PSA_ALG_SHA_1), message.data(),
+                             message.size(), digest.data(), digest.size(),
+                             &size);
+  psa_destroy_key(keyId);
+
+  if (status != PSA_SUCCESS) {
+    throw std::runtime_error("Failed to calculate HMAC");
+  }
+#else
   sha1Init();
   mbedtls_md_hmac_starts(&sha1Context, inputKey.data(), inputKey.size());
   mbedtls_md_hmac_update(&sha1Context, message.data(), message.size());
   mbedtls_md_hmac_finish(&sha1Context, digest.data());
   mbedtls_md_free(&sha1Context);
+#endif
 
   return digest;
 }
@@ -98,6 +141,37 @@ std::vector<uint8_t> CryptoMbedTLS::sha1HMAC(
 void CryptoMbedTLS::aesCTRXcrypt(const std::vector<uint8_t>& key,
                                  std::vector<uint8_t>& iv, uint8_t* buffer,
                                  size_t nbytes) {
+#if MBEDTLS_VERSION_MAJOR >= 4
+  psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+  psa_key_id_t keyId = PSA_KEY_ID_NULL;
+  psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+  size_t done = 0, last = 0;
+
+  psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+  psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);
+  psa_set_key_algorithm(&attributes, PSA_ALG_CTR);
+
+  if (psa_import_key(&attributes, key.data(), key.size(), &keyId) !=
+      PSA_SUCCESS) {
+    throw std::runtime_error("Failed to set AES key");
+  }
+
+  // unlike before, iv is not updated but nobody uses it afterwards
+  psa_status_t status = psa_cipher_decrypt_setup(&op, keyId, PSA_ALG_CTR);
+  if (status == PSA_SUCCESS)
+    status = psa_cipher_set_iv(&op, iv.data(), iv.size());
+  if (status == PSA_SUCCESS)
+    status = psa_cipher_update(&op, buffer, nbytes, buffer, nbytes, &done);
+  if (status == PSA_SUCCESS)
+    status = psa_cipher_finish(&op, buffer + done, nbytes - done, &last);
+
+  psa_cipher_abort(&op);
+  psa_destroy_key(keyId);
+
+  if (status != PSA_SUCCESS) {
+    throw std::runtime_error("Failed to decrypt");
+  }
+#else
   if (!aesCtxInitialized) {
     mbedtls_aes_init(&aesCtx);
     aesCtxInitialized = true;
@@ -115,6 +189,7 @@ void CryptoMbedTLS::aesCTRXcrypt(const std::vector<uint8_t>& key,
                             buffer, buffer) != 0) {
     throw std::runtime_error("Failed to decrypt");
   }
+#endif
 }
 
 void CryptoMbedTLS::aesECBdecrypt(const std::vector<uint8_t>& key,
@@ -135,7 +210,26 @@ std::vector<uint8_t> CryptoMbedTLS::pbkdf2HmacSha1(
     int iterations, int digestSize) {
   auto digest = std::vector<uint8_t>(digestSize);
 
-#if MBEDTLS_VERSION_NUMBER < 0x03030000
+#if MBEDTLS_VERSION_MAJOR >= 4
+  // pkcs5.h is gone and PSA's PBKDF2 is optional, RFC 8018 is simple enough
+  for (int done = 0, block = 1; done < digestSize; block++) {
+    auto message = salt;
+    for (int shift = 24; shift >= 0; shift -= 8)
+      message.push_back(block >> shift);
+
+    auto u = sha1HMAC(password, message);
+    auto t = u;
+    for (int i = 1; i < iterations; i++) {
+      u = sha1HMAC(password, u);
+      for (size_t j = 0; j < t.size(); j++)
+        t[j] ^= u[j];
+    }
+
+    int size = std::min<int>(t.size(), digestSize - done);
+    std::copy(t.begin(), t.begin() + size, digest.begin() + done);
+    done += size;
+  }
+#elif MBEDTLS_VERSION_NUMBER < 0x03030000
   // Init sha context
   sha1Init();
   mbedtls_pkcs5_pbkdf2_hmac(&sha1Context, password.data(), password.size(),
@@ -215,6 +309,11 @@ std::vector<uint8_t> CryptoMbedTLS::dhCalculateShared(
 std::vector<uint8_t> CryptoMbedTLS::generateVectorWithRandomData(
     size_t length) {
   std::vector<uint8_t> randomVector(length);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  if (psa_generate_random(randomVector.data(), length) != PSA_SUCCESS) {
+    throw std::runtime_error("Failed to generate random data");
+  }
+#else
   mbedtls_entropy_context entropy;
   mbedtls_ctr_drbg_context ctrDrbg;
   // Personification string
@@ -234,6 +333,7 @@ std::vector<uint8_t> CryptoMbedTLS::generateVectorWithRandomData(
   // Release memory
   mbedtls_entropy_free(&entropy);
   mbedtls_ctr_drbg_free(&ctrDrbg);
+#endif
 
   return randomVector;
 }

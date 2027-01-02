@@ -1463,7 +1463,12 @@ class Message(ProtoElement):
         optional_only.ClearField(str('extension'))
         optional_only.ClearField(str('enum_type'))
         desc = google.protobuf.descriptor.MakeDescriptor(optional_only)
-        msg = reflection.MakeClass(desc)()
+        if hasattr(reflection, 'MakeClass'):
+            msg = reflection.MakeClass(desc)()
+        else:
+            # removed from recent protobuf
+            from google.protobuf import message_factory
+            msg = message_factory.GetMessageClass(desc)()
 
         for field in optional_only.field:
             if field.type == FieldD.TYPE_STRING:

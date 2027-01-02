@@ -47,6 +47,8 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     esp_common
                                     platform_config
                                     services
+                                    raop
+                                    spotify
                                     display
                                     tools
                                     led_strip

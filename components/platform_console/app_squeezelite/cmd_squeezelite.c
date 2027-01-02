@@ -144,9 +144,7 @@ static int launchsqueezelite(int argc, char **argv) {
 
 	ESP_LOGD(TAG,"Starting Squeezelite Thread");
 	xTaskCreateStaticPinnedToCore(squeezelite_thread, "squeezelite", SQUEEZELITE_THREAD_STACK_SIZE, 
-					  NULL, CONFIG_ESP32_PTHREAD_TASK_PRIO_DEFAULT, xStack, &xTaskBuffer,
-					  // -1 means no affinity, but ESP-IDF 6 asserts on anything else than tskNO_AFFINITY
-					  CONFIG_PTHREAD_TASK_CORE_DEFAULT < 0 ? tskNO_AFFINITY : CONFIG_PTHREAD_TASK_CORE_DEFAULT);
+					  NULL, CONFIG_ESP32_PTHREAD_TASK_PRIO_DEFAULT, xStack, &xTaskBuffer, CONFIG_PTHREAD_TASK_CORE_DEFAULT);
 	ESP_LOGD(TAG ,"Back to console thread!");
 
     return 0;

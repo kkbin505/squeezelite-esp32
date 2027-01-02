@@ -4,7 +4,10 @@
 #include <string>  // for string
 #include <vector>  // for vector
 
+#include <mbedtls/version.h>
+#if MBEDTLS_VERSION_MAJOR < 4
 #include <mbedtls/aes.h>  // for mbedtls_aes_context
+#endif
 #include <mbedtls/md.h>   // for mbedtls_md_context_t
 #include <stddef.h>       // for size_t
 #include <stdint.h>       // for uint8_t
@@ -24,8 +27,10 @@ const static unsigned char DHPrime[] = {
 class CryptoMbedTLS {
  private:
   mbedtls_md_context_t sha1Context;
+#if MBEDTLS_VERSION_MAJOR < 4
   mbedtls_aes_context aesCtx;
   bool aesCtxInitialized = false;
+#endif
 
  public:
   CryptoMbedTLS();

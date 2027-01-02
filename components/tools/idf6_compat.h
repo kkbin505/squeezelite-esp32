@@ -29,6 +29,14 @@ FILE *squeezelite_open_memstream(char **buf, size_t *size);
 #define ESP_A2D_MEDIA_CTRL_STOP ESP_A2D_MEDIA_CTRL_SUSPEND
 #define esp_bt_dev_set_device_name esp_bt_gap_set_device_name
 
+/* -1 means no affinity, but ESP-IDF 6 asserts on anything else than tskNO_AFFINITY */
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#if CONFIG_PTHREAD_TASK_CORE_DEFAULT < 0
+#undef CONFIG_PTHREAD_TASK_CORE_DEFAULT
+#define CONFIG_PTHREAD_TASK_CORE_DEFAULT tskNO_AFFINITY
+#endif
+
 /* renamed in the Wi-Fi driver */
 #define WIFI_BW_HT20 WIFI_BW20
 

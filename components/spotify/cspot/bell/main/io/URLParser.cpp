@@ -1,5 +1,8 @@
 #include "URLParser.h"
 
+#include <cstdio>   // for sscanf
+#include <cstring>  // for strstr
+
 namespace bell {
 
 #ifdef BELL_DISABLE_REGEX

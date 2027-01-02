@@ -1,7 +1,12 @@
 #include "TLSSocket.h"
 
+#include <mbedtls/version.h>
+#if MBEDTLS_VERSION_MAJOR >= 4
+#include <psa/crypto.h>
+#else
 #include <mbedtls/ctr_drbg.h>     // for mbedtls_ctr_drbg_free, mbedtls_ctr_...
 #include <mbedtls/entropy.h>      // for mbedtls_entropy_free, mbedtls_entro...
+#endif
 #include <mbedtls/net_sockets.h>  // for mbedtls_net_connect, mbedtls_net_free
 #include <mbedtls/ssl.h>          // for mbedtls_ssl_conf_authmode, mbedtls_...
 #include <cstring>                // for strlen, NULL
@@ -23,6 +28,12 @@ bell::TLSSocket::TLSSocket() {
     bell::X509Bundle::attach(&conf);
   }
 
+#if MBEDTLS_VERSION_MAJOR >= 4
+  // the random generator is now internal to PSA
+  if (psa_crypto_init() != PSA_SUCCESS) {
+    throw std::runtime_error("psa_crypto_init failed");
+  }
+#else
   mbedtls_ctr_drbg_init(&ctr_drbg);
   mbedtls_entropy_init(&entropy);
 
@@ -35,6 +46,7 @@ bell::TLSSocket::TLSSocket() {
              "failed\n  ! mbedtls_ctr_drbg_seed returned %d\n", ret);
     throw std::runtime_error("mbedtls_ctr_drbg_seed failed");
   }
+#endif
 }
 
 void bell::TLSSocket::open(const std::string& hostUrl, uint16_t port) {
@@ -60,7 +72,9 @@ void bell::TLSSocket::open(const std::string& hostUrl, uint16_t port) {
     mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_NONE);
   }
 
+#if MBEDTLS_VERSION_MAJOR < 4
   mbedtls_ssl_conf_rng(&conf, mbedtls_ctr_drbg_random, &ctr_drbg);
+#endif
   mbedtls_ssl_setup(&ssl, &conf);
 
   if ((ret = mbedtls_ssl_set_hostname(&ssl, hostUrl.c_str())) != 0) {
@@ -97,8 +111,10 @@ void bell::TLSSocket::close() {
     mbedtls_net_free(&server_fd);
     mbedtls_ssl_free(&ssl);
     mbedtls_ssl_config_free(&conf);
+#if MBEDTLS_VERSION_MAJOR < 4
     mbedtls_ctr_drbg_free(&ctr_drbg);
     mbedtls_entropy_free(&entropy);
+#endif
     this->isClosed = true;
   }
 }

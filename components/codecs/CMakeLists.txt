@@ -1,6 +1,21 @@
 if(IDF_TARGET STREQUAL "esp32s31")
-    # Xtensa prebuilt .a files. PR1 plays LMS PCM only.
-    idf_component_register()
+    # The prebuilt .a files are for Xtensa. Build what AirPlay (ALAC) and Spotify (Vorbis) need from the
+    # sources that come with cspot. LMS only plays PCM.
+    set(ext ${CMAKE_CURRENT_SOURCE_DIR}/../spotify/cspot/bell/external)
+    set(alac_srcs ALACBitUtilities.c ALACDecoder.cpp EndianPortable.c ag_dec.c dp_dec.c matrix_dec.c)
+    list(TRANSFORM alac_srcs PREPEND ${ext}/alac/codec/)
+    set(tremor_srcs bitwise.c codebook.c dsp.c floor0.c floor1.c floor_lookup.c framing.c info.c 
+                    mapping0.c mdct.c misc.c res012.c vorbisfile.c)
+    list(TRANSFORM tremor_srcs PREPEND ${ext}/tremor/)
+
+    idf_component_register(
+            SRCS alac_s31.cpp ${alac_srcs} ${tremor_srcs}
+            INCLUDE_DIRS inc/alac ${ext}/tremor
+            PRIV_INCLUDE_DIRS ${ext}/alac/codec
+    )
+    # EndianPortable.c does not know RISC-V
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE TARGET_RT_LITTLE_ENDIAN=1)
+    target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -w)
 else()
 idf_component_register(
 	   INCLUDE_DIRS . ./inc inc/alac inc/helix-aac inc/mad inc/resample16 inc/soxr inc/vorbis inc/opus

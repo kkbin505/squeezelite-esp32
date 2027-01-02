@@ -1,5 +1,5 @@
 # for the forgetful, REQUIRES cannot use CONFIG_XXX due to parsing order
-if(IDF_TARGET STREQUAL "esp32")
+if(IDF_TARGET STREQUAL "esp32" OR IDF_TARGET STREQUAL "esp32s31")
     set(target_requires "driver_bt")
 endif()
 
@@ -8,7 +8,7 @@ if(IDF_TARGET STREQUAL "esp32s3")
 endif()
 
 if(IDF_TARGET STREQUAL "esp32s31")
-    # Explicit list so SRC_DIRS does not pick up codec sources, output_bt, or output_usb_uac.
+    # Explicit list so SRC_DIRS does not pick up codec sources or output_usb_uac.
     # i2s_legacy_s31.c lives in s31/ so the ESP32/S3 SRC_DIRS build does not compile it.
     idf_component_register( SRCS
                                     adac_core.c
@@ -22,6 +22,7 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     main.c
                                     mpg.c
                                     output.c
+                                    output_bt.c
                                     output_embedded.c
                                     output_i2s.c
                                     output_pack.c
@@ -31,6 +32,7 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     resample.c
                                     slimproto.c
                                     stream.c
+                                    tone.c
                                     utils.c
                                     s31/i2s_legacy_s31.c
                                     external/dac_external.c
@@ -40,10 +42,13 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     wm8978/wm8978.c
                             INCLUDE_DIRS .  ac101
                             PRIV_REQUIRES
-                                    newlib
+                                    esp_libc
+                                    esp_wifi
                                     esp_common
                                     platform_config
                                     services
+                                    raop
+                                    spotify
                                     display
                                     tools
                                     led_strip
@@ -51,6 +56,7 @@ if(IDF_TARGET STREQUAL "esp32s31")
                                     driver
                                     esp_driver_gpio
                                     esp_driver_i2s
+                                    ${target_requires}
                             EMBED_FILES vu_s.data arrow.data
     )
 else()

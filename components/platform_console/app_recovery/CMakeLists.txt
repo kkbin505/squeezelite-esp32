@@ -1,6 +1,10 @@
+if(IDF_TARGET STREQUAL "esp32s31")
+    set(s31_requires esp_app_format)
+endif()
+
 idf_component_register( SRC_DIRS .
 						INCLUDE_DIRS .   
-						PRIV_REQUIRES bootloader_support
+						PRIV_REQUIRES bootloader_support ${s31_requires}
  )
  
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--undefined=esp_app_desc")	

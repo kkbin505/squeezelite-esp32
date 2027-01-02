@@ -25,6 +25,10 @@
 #include "mdns.h"
 #include "mbedtls/version.h"
 #include <mbedtls/x509.h>
+#if MBEDTLS_VERSION_MAJOR >= 4
+#include <mbedtls/pk.h>
+#include <psa/crypto.h>
+#endif
 #endif
 
 #include "util.h"
@@ -402,7 +406,10 @@ static void rtsp_thread(void *arg) {
 		if (n > 0) res = handle_rtsp(ctx, sock);
 
 		if (n < 0 || !res || ctx->abort) {
+			// without a TEARDOWN, the player must still be released
+			bool active = ctx->rtp != NULL;
 			cleanup_rtsp(ctx, true);
+			if (active) ctx->cmd_cb(RAOP_STOP);
 			closesocket(sock);
 			LOG_INFO("RTSP close %u", sock);
 			sock = -1;
@@ -820,6 +827,42 @@ static char *rsa_apply(unsigned char *input, int inlen, int *outlen, int mode)
 	RSA_free(rsa);
 
 	return (char*) out;
+#elif MBEDTLS_VERSION_MAJOR >= 4
+	// mbedtls 4 only gives access to RSA through PSA
+	mbedtls_pk_context pkctx;
+	psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+	psa_key_id_t key = PSA_KEY_ID_NULL;
+	psa_algorithm_t alg = mode == RSA_MODE_AUTH ? PSA_ALG_RSA_PKCS1V15_SIGN_RAW : PSA_ALG_RSA_OAEP(PSA_ALG_SHA_1);
+	psa_key_usage_t usage = mode == RSA_MODE_AUTH ? PSA_KEY_USAGE_SIGN_HASH : PSA_KEY_USAGE_DECRYPT;
+	psa_status_t status = PSA_ERROR_GENERIC_ERROR;
+	uint8_t *outbuf = NULL;
+	size_t size = 0, olen = 0;
+
+	*outlen = 0;
+	psa_crypto_init();
+	mbedtls_pk_init(&pkctx);
+
+	if (!mbedtls_pk_parse_key(&pkctx, (unsigned char *)super_secret_key, sizeof(super_secret_key), NULL, 0) &&
+		!mbedtls_pk_get_psa_attributes(&pkctx, usage, &attributes)) {
+		psa_set_key_algorithm(&attributes, alg);
+		if (!mbedtls_pk_import_into_psa(&pkctx, &attributes, &key)) {
+			size = PSA_BITS_TO_BYTES(psa_get_key_bits(&attributes));
+			outbuf = malloc(size);
+		}
+	}
+
+	if (outbuf) {
+		if (mode == RSA_MODE_AUTH) status = psa_sign_hash(key, alg, input, inlen, outbuf, size, &olen);
+		else status = psa_asymmetric_decrypt(key, alg, input, inlen, NULL, 0, outbuf, size, &olen);
+	}
+
+	if (status == PSA_SUCCESS) *outlen = olen;
+	else LOG_ERROR("RSA failed (mode:%d, status:%d)", mode, (int) status);
+
+	psa_destroy_key(key);
+	mbedtls_pk_free(&pkctx);
+
+	return (char*) outbuf;
 #else
 	mbedtls_pk_context pkctx;
 	mbedtls_rsa_context *trsa;

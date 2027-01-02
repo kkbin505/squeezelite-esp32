@@ -62,7 +62,6 @@ static void volume_set_by_local_host(int value, bool is_step);
 static void bt_av_notify_evt_handler(uint8_t event_id, esp_avrc_rn_param_t *event_parameter);
 
 static const char *s_a2d_conn_state_str[] = {"Disconnected", "Connecting", "Connected", "Disconnecting"};
-static const char *s_a2d_audio_state_str[] = {"Suspended", "Stopped", "Started"};
 static esp_avrc_rn_evt_cap_mask_t s_avrc_peer_rn_cap;
 
 static _lock_t s_volume_lock;
@@ -293,7 +292,7 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
     }
     case ESP_A2D_AUDIO_STATE_EVT: {
         a2d = (esp_a2d_cb_param_t *)(p_param);
-        ESP_LOGD(BT_AV_TAG, "A2DP audio state: %s", s_a2d_audio_state_str[a2d->audio_stat.state]);
+        ESP_LOGD(BT_AV_TAG, "A2DP audio state: %s", a2d->audio_stat.state == ESP_A2D_AUDIO_STATE_STARTED ? "Started" : "Stopped");
 
         if (ESP_A2D_AUDIO_STATE_STARTED == a2d->audio_stat.state) {
 			s_audio = AUDIO_CONNECTED;
@@ -316,8 +315,8 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
 				// if decoder is busy, stop it (would be better to not ACK this command, but don't know how)
 				esp_avrc_ct_send_passthrough_cmd(tl++ & 0x0f, ESP_AVRC_PT_CMD_STOP, ESP_AVRC_PT_CMD_STATE_PRESSED);	
 			}	
-		} else if (ESP_A2D_AUDIO_STATE_STOPPED == a2d->audio_stat.state ||
-				   ESP_A2D_AUDIO_STATE_REMOTE_SUSPEND == a2d->audio_stat.state) {
+		} else {
+			// stopped or suspended, ESP-IDF 6 merges the two
 			(*bt_app_a2d_cmd_cb)(BT_SINK_AUDIO_STOPPED);
 			s_audio = AUDIO_IDLE;
 			actrls_unset();
@@ -330,7 +329,9 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
         // for now only SBC stream is supported
         if (a2d->audio_cfg.mcc.type == ESP_A2D_MCT_SBC) {
             s_sample_rate = 16000;
-            char oct0 = a2d->audio_cfg.mcc.cie.sbc[0];
+            // raw SBC information element, its field name depends on ESP-IDF version
+            const uint8_t *sbc = (const uint8_t*) &a2d->audio_cfg.mcc.cie;
+            uint8_t oct0 = sbc[0];
             if (oct0 & (0x01 << 6)) {
                 s_sample_rate = 32000;
             } else if (oct0 & (0x01 << 5)) {
@@ -341,10 +342,7 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
 			(*bt_app_a2d_cmd_cb)(BT_SINK_RATE, s_sample_rate);
             
             ESP_LOGI(BT_AV_TAG, "Configure audio player %x-%x-%x-%x",
-                     a2d->audio_cfg.mcc.cie.sbc[0],
-                     a2d->audio_cfg.mcc.cie.sbc[1],
-                     a2d->audio_cfg.mcc.cie.sbc[2],
-                     a2d->audio_cfg.mcc.cie.sbc[3]);
+                     sbc[0], sbc[1], sbc[2], sbc[3]);
             ESP_LOGI(BT_AV_TAG, "Audio player configured, sample rate=%d", s_sample_rate);
         }
         break;
@@ -620,7 +618,7 @@ static void bt_app_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *pa
     case ESP_BT_GAP_AUTH_CMPL_EVT: {
         if (param->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS) {
             ESP_LOGD(BT_AV_TAG, "authentication success: %s", param->auth_cmpl.device_name);
-            esp_log_buffer_hex(BT_AV_TAG, param->auth_cmpl.bda, ESP_BD_ADDR_LEN);
+            ESP_LOG_BUFFER_HEX(BT_AV_TAG, param->auth_cmpl.bda, ESP_BD_ADDR_LEN);
         } else {
             ESP_LOGE(BT_AV_TAG, "authentication failed, status:%d", param->auth_cmpl.stat);
         }

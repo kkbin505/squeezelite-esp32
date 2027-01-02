@@ -26,7 +26,9 @@
 #include "argtable3/argtable3.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#if __has_include("soc/rtc_cntl_reg.h")
 #include "soc/rtc_cntl_reg.h"
+#endif
 #include "sdkconfig.h"
 #include "platform_console.h"
 #include "messaging.h"

@@ -1,12 +1,18 @@
 #include "esp_eth.h"
 #include "network_ethernet.h"
+#include "esp_idf_version.h"
+
+// the RMII driver below uses the ESP-IDF 4 MAC and PHY interface
+#if defined(CONFIG_ETH_PHY_INTERFACE_RMII) && ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5, 0, 0)
+#define LAN8720_SUPPORTED
+#endif
 
 static EXT_RAM_ATTR network_ethernet_driver_t LAN8720;
 static EXT_RAM_ATTR esp_netif_config_t cfg_rmii;
 static EXT_RAM_ATTR esp_netif_inherent_config_t esp_netif_config;
 
 static esp_err_t start(spi_device_handle_t spi_handle, eth_config_t* ethernet_config) {
-#ifdef CONFIG_ETH_PHY_INTERFACE_RMII
+#ifdef LAN8720_SUPPORTED
     eth_phy_config_t phy_config = ETH_PHY_DEFAULT_CONFIG();
     eth_mac_config_t mac_config = ETH_MAC_DEFAULT_CONFIG();
 
@@ -38,7 +44,7 @@ static void init_config(eth_config_t* ethernet_config) {
 network_ethernet_driver_t* LAN8720_Detect(char* Driver) {
     if (!strcasestr(Driver, "LAN8720"))
         return NULL;
-#ifdef CONFIG_ETH_PHY_INTERFACE_RMII
+#ifdef LAN8720_SUPPORTED
     LAN8720.valid = true;
 #else
     LAN8720.valid = false;

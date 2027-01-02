@@ -38,6 +38,9 @@ extern bool sb_displayer_init(void);
 u8_t custom_player_id = 12;
 
 mutex_type slimp_mutex;
+bool (*slimp_handler)(u8_t *data, int len);
+void (*slimp_loop)(void);
+void (*server_notify)(in_addr_t ip, u16_t hport, u16_t cport);
 static jmp_buf jumpbuf;
 
 #ifndef POWER_LOCKED
@@ -54,9 +57,12 @@ void get_mac(u8_t mac[]) {
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
 }
 
+#ifndef CONFIG_IDF_TARGET_ESP32S31
+// the C library of ESP-IDF 6 has its own
 _sig_func_ptr signal(int sig, _sig_func_ptr func) {
 	return NULL;
 }
+#endif
 
 void em_logprint(const char *fmt, ...) {
     va_list args;

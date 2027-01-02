@@ -16,6 +16,7 @@ extern "C" {
 #include <stdlib.h>
 #include <inttypes.h>
 #include "esp_log.h"
+#include "esp_idf_version.h"
 #include "esp_console.h"
 #include "argtable3/argtable3.h"
 #include "freertos/FreeRTOS.h"
@@ -467,7 +468,12 @@ static int list(const char *part, const char *name, const char *str_type)
 {
     nvs_type_t type = str_to_type(str_type);
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+    nvs_iterator_t it = NULL;
+    if (nvs_entry_find(part, NULL, type, &it) != ESP_OK) it = NULL;
+#else
     nvs_iterator_t it = nvs_entry_find(part, NULL, type);
+#endif
     if (it == NULL) {
     	log_send_messaging(MESSAGING_ERROR, "No such enty was found");
         return 1;
@@ -476,7 +482,11 @@ static int list(const char *part, const char *name, const char *str_type)
     do {
         nvs_entry_info_t info;
         nvs_entry_info(it, &info);
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+        if (nvs_entry_next(&it) != ESP_OK) it = NULL;
+#else
         it = nvs_entry_next(it);
+#endif
 
         log_send_messaging(MESSAGING_INFO, "namespace '%s', key '%s', type '%s' \n",
                info.namespace_name, info.key, type_to_str(info.type));

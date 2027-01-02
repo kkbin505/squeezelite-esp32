@@ -280,6 +280,13 @@ void services_sleep_init(void) {
 /****************************************************************************************
  *
  */
+static void sleep_timer_callback(TimerHandle_t timer) {
+    esp_deep_sleep_start();
+}
+
+/****************************************************************************************
+ *
+ */
 void services_sleep_activate(sleep_cause_e cause) {
     // call all sleep hooks that might want to do something
     for (void (**suspend)(void) = sleep_context.suspend; *suspend; suspend++) (*suspend)();
@@ -307,7 +314,7 @@ void services_sleep_activate(sleep_cause_e cause) {
     // is there just one GPIO
     if (sleep_context.wake_gpio & (sleep_context.wake_gpio - 1)) {
         ESP_LOGI(TAG, "going to sleep cause %d, wake-up on multiple GPIO, any '1' wakes up 0x%llx", cause, sleep_context.wake_gpio);
-#if defined(CONFIG_IDF_TARGET_ESP32S3) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 2, 0)
+#if (defined(CONFIG_IDF_TARGET_ESP32S3) || defined(CONFIG_IDF_TARGET_ESP32S31)) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 2, 0)
         if (!sleep_context.wake_level) esp_sleep_enable_ext1_wakeup(sleep_context.wake_gpio, ESP_EXT1_WAKEUP_ANY_LOW);
         else
 #endif
@@ -316,13 +323,18 @@ void services_sleep_activate(sleep_cause_e cause) {
         int gpio = __builtin_ctzll(sleep_context.wake_gpio);
         int level = (sleep_context.wake_level >> gpio) & 0x01;
         ESP_LOGI(TAG, "going to sleep cause %d, wake-up on GPIO %d level %d", cause, gpio, level);
+#ifdef CONFIG_IDF_TARGET_ESP32S31
+        // there is no EXT0 wake-up on this chip
+        esp_sleep_enable_ext1_wakeup(1ULL << gpio, level ? ESP_EXT1_WAKEUP_ANY_HIGH : ESP_EXT1_WAKEUP_ANY_LOW);
+#else
         esp_sleep_enable_ext0_wakeup(gpio, level);
+#endif
     } else {
         ESP_LOGW(TAG, "going to sleep cause %d, no wake-up option", cause);
     }
 
     // we need to use a timer in case the same button is used for sleep and wake-up and it's "pressed" vs "released" selected
-    if (cause == SLEEP_ONKEY) xTimerStart(xTimerCreate("sleepTimer", pdMS_TO_TICKS(1000), pdFALSE, NULL, (void (*)(void*)) esp_deep_sleep_start), 0);
+    if (cause == SLEEP_ONKEY) xTimerStart(xTimerCreate("sleepTimer", pdMS_TO_TICKS(1000), pdFALSE, NULL, sleep_timer_callback), 0);
     else esp_deep_sleep_start();
 }
 

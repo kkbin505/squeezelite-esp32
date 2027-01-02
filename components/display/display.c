@@ -23,6 +23,8 @@
 #include "gds_font.h"
 #include "gds_image.h"
 
+bool (*display_bus)(void *from, enum display_bus_cmd_e cmd);
+
 static const char *TAG = "display";
 
 #define min(a,b) (((a) < (b)) ? (a) : (b))

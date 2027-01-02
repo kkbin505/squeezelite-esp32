@@ -3,7 +3,9 @@
 #include <string.h>
 #include <stdbool.h>
 #include "esp_log.h"
+#ifdef __XTENSA__
 #include "freertos/xtensa_api.h"
+#endif
 #include "freertos/FreeRTOSConfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"

@@ -123,6 +123,7 @@ const DefaultStringVal defaultStringVals[] = {
 #ifdef CONFIG_BT_SINK
     {"bt_sink_pin", STR(CONFIG_BT_SINK_PIN)},
     {"bt_sink_volume", "127"},
+    {"bt_tone_volume", "7"},
     // Note: register_default_with_mac("bt_name", CONFIG_BT_NAME); is a special case
     {"enable_bt_sink", STR(CONFIG_BT_SINK)},
     {"a2dp_dev_name", CONFIG_A2DP_DEV_NAME},

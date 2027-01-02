@@ -77,7 +77,7 @@ static void battery_svc(float value, int cells) {
  * 
  */
 static void led_vu_sleep(void) {
-    led_vu_clear(led_display); 
+    led_vu_clear(); 
 }
 
 /****************************************************************************************
@@ -142,7 +142,7 @@ void led_vu_init()
 
     services_sleep_setsuspend(led_vu_sleep);
 
-    led_vu_clear(led_display);
+    led_vu_clear();
 
     done:
         free(config);

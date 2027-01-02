@@ -14,7 +14,7 @@
 #include <iphlpapi.h>
 #else
 #include "esp_netif.h"
-// IDF-V4++ #include "esp_netif.h"
+#include "esp_idf_version.h"
 #include <ctype.h>
 #endif
 
@@ -70,6 +70,21 @@ in_addr_t get_localhost(char **name)
 	}
 	else return INADDR_ANY;
 #else
+#if ESP_IDF_VERSION_MAJOR >= 5
+	// tcpip_adapter is gone
+	esp_netif_ip_info_t ipInfo = { };
+	esp_netif_t *netif = esp_netif_get_default_netif();
+	const char *hostname = NULL;
+
+	if (netif) {
+		esp_netif_get_ip_info(netif, &ipInfo);
+		if (name) esp_netif_get_hostname(netif, &hostname);
+	}
+
+	if (name) *name = strdup(hostname ? hostname : "");
+
+	return ipInfo.ip.addr;
+#else
 	tcpip_adapter_ip_info_t ipInfo; 
 	tcpip_adapter_if_t if_type = TCPIP_ADAPTER_IF_STA;
 
@@ -90,6 +105,7 @@ in_addr_t get_localhost(char **name)
 	}	
 
 	return ipInfo.ip.addr;
+#endif
 #endif
 }
 

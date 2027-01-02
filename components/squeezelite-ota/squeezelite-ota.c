@@ -31,6 +31,7 @@
 #include "esp_spi_flash.h"
 #else
 #include "esp_flash.h"
+#include "spi_flash_mmap.h"
 #endif
 #include "sdkconfig.h"
 #include "messaging.h"
@@ -325,6 +326,8 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt)
         break;
     case HTTP_EVENT_DISCONNECTED:
         ESP_LOGD(TAG, "HTTP_EVENT_DISCONNECTED");
+        break;
+    default:
         break;
     }
     return ESP_OK;

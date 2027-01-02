@@ -111,7 +111,7 @@ static void initialise_wifi(void)
 	led_blink(LED_GREEN, 250, 250);
 }
 
-static void wifi_join(void *arg)
+static void wifi_join(TimerHandle_t timer)
 {
 	const char *ssid = join_args.ssid->sval[0];
     const char *pass = join_args.password->sval[0];
@@ -127,7 +127,7 @@ static void wifi_join(void *arg)
     }
 
     ESP_ERROR_CHECK( esp_wifi_set_mode(WIFI_MODE_STA) );
-    ESP_ERROR_CHECK( esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config) );
+    ESP_ERROR_CHECK( esp_wifi_set_config(WIFI_IF_STA, &wifi_config) );
     ESP_ERROR_CHECK( esp_wifi_connect() );
 
     int bits = xEventGroupWaitBits(network_event_group, CONNECTED_BIT,

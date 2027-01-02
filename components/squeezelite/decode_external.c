@@ -20,7 +20,9 @@
 
 #if CONFIG_BT_SINK
 #include "bt_app_sink.h"
+#include "tone.h"
 static bool enable_bt_sink;
+static bool bt_connected;
 #endif
 
 #if CONFIG_CSPOT_SINK
@@ -65,15 +67,15 @@ extern log_level loglevel;
 /****************************************************************************************
  * Common sink data handler
  */
-static uint32_t sink_data_handler(const uint8_t *data, uint32_t len, int retries)
+static uint32_t sink_data_handler(int owner, const uint8_t *data, uint32_t len, int retries)
 {
     size_t bytes, space;
     uint32_t written = 0;    
 	int wait = retries + 1;
 		
 	// would be better to lock output, but really, it does not matter
-	if (!output.external) {
-		LOG_SDEBUG("Cannot use external sink while LMS is controlling player");
+	if (output.external != owner) {
+		LOG_SDEBUG("Cannot use external sink while LMS or another sink is controlling player");
 		return 0;
 	} 
 
@@ -121,11 +123,29 @@ static uint32_t sink_data_handler(const uint8_t *data, uint32_t len, int retries
 }
 
 /****************************************************************************************
+ * Take control of the player, outputbuf and decode must be locked. The output must never
+ * leave OUTPUT_STOPPED without an owner, otherwise nobody can use or release it anymore
+ */
+static void _sink_claim(int owner, u32_t sample_rate, size_t limit)
+{
+	_buf_flush(outputbuf);
+	_buf_limit(outputbuf, limit);
+	output.next_sample_rate = output.current_sample_rate = sample_rate;
+	output.external = owner;
+	output.state = OUTPUT_STOPPED;
+	output.frames_played = 0;
+	sink_state = SINK_RUNNING;
+	if (decode.state != DECODE_STOPPED) decode.state = DECODE_ERROR;
+}
+
+/****************************************************************************************
  * BT sink data handler
  */
 #if CONFIG_BT_SINK
+static u32_t bt_sample_rate = 44100;
+
 static void bt_sink_data_handler(const uint8_t *data, uint32_t len) {
-    sink_data_handler(data, len, 10);
+    sink_data_handler(DECODE_BT, data, len, 10);
 }    
 
 /****************************************************************************************
@@ -133,6 +153,12 @@ static void bt_sink_data_handler(const uint8_t *data, uint32_t len) {
  */
 static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args) 
 {
+	// a failed connection attempt also ends with a disconnected event
+	bool was_connected = bt_connected;
+	if (cmd == BT_SINK_CONNECTED) bt_connected = true;
+	else if (cmd == BT_SINK_DISCONNECTED) bt_connected = false;
+	else if (cmd == BT_SINK_AUDIO_STARTED || cmd == BT_SINK_RATE) bt_sample_rate = va_arg(args, u32_t);
+
 	// don't LOCK_O as there is always a chance that LMS takes control later anyway
 	if (output.external != DECODE_BT && output.state > OUTPUT_STOPPED) {
 		LOG_WARN("Cannot use BT sink while LMS/AirPlay/CSpot are controlling player %d", output.external);
@@ -144,16 +170,14 @@ static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args)
 	if (cmd != BT_SINK_VOLUME) LOCK_O;
 		
 	switch(cmd) {
-	case BT_SINK_AUDIO_STARTED:
-		_buf_flush(outputbuf);
-		_buf_limit(outputbuf, 0);
-		output.next_sample_rate = output.current_sample_rate = va_arg(args, u32_t);
-		output.external = DECODE_BT;
-		output.state = OUTPUT_STOPPED;
-		output.frames_played = 0;
-		if (decode.state != DECODE_STOPPED) decode.state = DECODE_ERROR;
-		LOG_INFO("BT sink started");
+	case BT_SINK_CONNECTED:
+		LOG_INFO("BT connected");
+		if (!was_connected) tone_play(TONE_CONNECTED);
 		break;
+	case BT_SINK_DISCONNECTED:
+		LOG_INFO("BT disconnected");
+		if (was_connected) tone_play(TONE_DISCONNECTED);
+		__attribute__ ((fallthrough));
 	case BT_SINK_AUDIO_STOPPED:	
 		if (output.external == DECODE_BT) {
 			if (output.state > OUTPUT_STOPPED) output.state = OUTPUT_STOPPED;
@@ -162,11 +186,18 @@ static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args)
 			LOG_INFO("BT sink stopped");
 		}	
 		break;
+	case BT_SINK_AUDIO_STARTED:
+		_sink_claim(DECODE_BT, bt_sample_rate, 0);
+		LOG_INFO("BT sink started");
+		break;
 	case BT_SINK_PLAY:
+		// audio can have been started while another sink was in control
+		if (output.external != DECODE_BT) _sink_claim(DECODE_BT, bt_sample_rate, 0);
 		output.state = OUTPUT_RUNNING;
 		LOG_INFO("BT play");
 		break;
 	case BT_SINK_STOP:		
+		if (output.external != DECODE_BT) break;
 		_buf_flush(outputbuf);
 		output.state = OUTPUT_STOPPED;
 		output.stop_time = gettime_ms();
@@ -178,8 +209,8 @@ static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args)
 		LOG_INFO("BT pause, just silence");
 		break;
 	case BT_SINK_RATE:
-		output.next_sample_rate = output.current_sample_rate = va_arg(args, u32_t);
-		LOG_INFO("Setting BT sample rate %u", output.next_sample_rate);
+		if (output.external == DECODE_BT) output.next_sample_rate = output.current_sample_rate = bt_sample_rate;
+		LOG_INFO("Setting BT sample rate %u", bt_sample_rate);
 		break;
 	case BT_SINK_VOLUME: {
 		u32_t volume = va_arg(args, u32_t);
@@ -202,13 +233,20 @@ static bool bt_sink_cmd_handler(bt_sink_cmd_t cmd, va_list args)
  * raop sink data handler
  */
 #if CONFIG_AIRPLAY_SINK
-static void raop_sink_data_handler(const uint8_t *data, uint32_t len, u32_t playtime) {
+static void raop_sink_data_handler(const uint8_t *data, size_t len, u32_t playtime) {
 	
 	raop_sync.playtime = playtime;
 	raop_sync.len = len;
 
-	sink_data_handler(data, len, 10);
+	sink_data_handler(DECODE_RAOP, data, len, 10);
 }	
+
+static void _raop_sync_reset(void) {
+	raop_sync.win = 1;
+	raop_sync.sum = raop_sync.count = 0;
+	memset(raop_sync.errors, 0, sizeof(raop_sync.errors));
+	raop_sync.enabled = !strcasestr(output.device, "BT");
+}
 
 /****************************************************************************************
  * AirPlay sink command handler
@@ -288,6 +326,7 @@ static bool raop_sink_cmd_handler(raop_event_t event, va_list args)
 			output.frames_played = 0;
 			output.external = DECODE_RAOP;
 			output.state = OUTPUT_STOPPED;
+			sink_state = SINK_RUNNING;
 
 			if (decode.state != DECODE_STOPPED) decode.state = DECODE_ERROR;
 			LOG_INFO("resizing buffer %u", outputbuf->size);
@@ -296,20 +335,18 @@ static bool raop_sink_cmd_handler(raop_event_t event, va_list args)
 		case RAOP_STREAM:
 			LOG_INFO("Stream", NULL);
 			raop_state = event;
-			raop_sync.win = 1;
-			raop_sync.sum = raop_sync.count = 0;
-			memset(raop_sync.errors, 0, sizeof(raop_sync.errors));
-			raop_sync.enabled = !strcasestr(output.device, "BT");
-			output.next_sample_rate = output.current_sample_rate = RAOP_SAMPLE_RATE;
+			_raop_sync_reset();
+			if (output.external == DECODE_RAOP) output.next_sample_rate = output.current_sample_rate = RAOP_SAMPLE_RATE;
 			break;
         case RAOP_STALLED:
 		case RAOP_STOP:
-			output.external = 0;
-			__attribute__ ((fallthrough));
 		case RAOP_FLUSH:
 			LOG_INFO("%s", event == RAOP_FLUSH ? "Flush" : "Stop");
-			_buf_flush(outputbuf);
 			raop_state = event;
+			// another sink might have taken control while we were paused
+			if (output.external != DECODE_RAOP) break;
+			if (event != RAOP_FLUSH) output.external = 0;
+			_buf_flush(outputbuf);
 			if (output.state > OUTPUT_STOPPED) output.state = OUTPUT_STOPPED;
 			sink_state = SINK_ABORT;
 			output.frames_played = 0;
@@ -317,6 +354,12 @@ static bool raop_sink_cmd_handler(raop_event_t event, va_list args)
 			break;
 		case RAOP_PLAY: {
 			LOG_INFO("Play", NULL);
+			// resuming after another sink has been used
+			if (output.external != DECODE_RAOP) {
+				_sink_claim(DECODE_RAOP, RAOP_SAMPLE_RATE, RAOP_OUTPUT_SIZE);
+				_raop_sync_reset();
+				raop_state = RAOP_STREAM;
+			}
 			if (raop_state != RAOP_PLAY) {
 				output.state = OUTPUT_START_AT;
 				output.start_at = va_arg(args, u32_t);
@@ -348,8 +391,10 @@ static bool raop_sink_cmd_handler(raop_event_t event, va_list args)
  * cspot sink data handler
  */
 #if CONFIG_CSPOT_SINK
-static uint32_t cspot_sink_data_handler(const uint8_t *data, uint32_t len) {
-    return sink_data_handler(data, len, 0);
+static u32_t cspot_sample_rate = 44100;
+
+static uint32_t cspot_sink_data_handler(const uint8_t *data, size_t len) {
+    return sink_data_handler(DECODE_CSPOT, data, len, 0);
 }    
 
 /****************************************************************************************
@@ -370,19 +415,15 @@ static bool cspot_cmd_handler(cspot_event_t cmd, va_list args)
 
 	switch(cmd) {
 	case CSPOT_START:
-		output.current_sample_rate = output.next_sample_rate = va_arg(args, u32_t);
-		output.external = DECODE_CSPOT;
-		output.frames_played = 0;
+		cspot_sample_rate = va_arg(args, u32_t);
+		_sink_claim(DECODE_CSPOT, cspot_sample_rate, 0);
         // in 1/10 of seconds
         output.threshold = 25;
-		output.state = OUTPUT_STOPPED;
         sink_state = SINK_ABORT;
-		_buf_flush(outputbuf);
-        _buf_limit(outputbuf, 0);
-		if (decode.state != DECODE_STOPPED) decode.state = DECODE_ERROR;
 		LOG_INFO("CSpot start track");
 		break;
 	case CSPOT_DISC:
+		if (output.external != DECODE_CSPOT) break;
 		_buf_flush(outputbuf);
 		sink_state = SINK_ABORT;
 		output.external = 0;
@@ -391,6 +432,8 @@ static bool cspot_cmd_handler(cspot_event_t cmd, va_list args)
 		LOG_INFO("CSpot disconnected");
 		break;
 	case CSPOT_PLAY:
+		// resuming after another sink has been used
+		if (output.external != DECODE_CSPOT) _sink_claim(DECODE_CSPOT, cspot_sample_rate, 0);
 		sink_state = SINK_RUNNING;			
 		output.state = OUTPUT_RUNNING;
 		LOG_INFO("CSpot play");

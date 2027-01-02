@@ -12,6 +12,12 @@ def has_grpcio_protoc():
     return True
 
 
+def grpcio_proto_include():
+    # pkg_resources is gone from recent setuptools
+    import grpc_tools
+    return os.path.join(os.path.dirname(grpc_tools.__file__), '_proto')
+
+
 def invoke_protoc(argv):
     # type: (list) -> typing.Any
     """
@@ -34,8 +40,7 @@ def invoke_protoc(argv):
 
     if has_grpcio_protoc():
         import grpc_tools.protoc as protoc
-        import pkg_resources
-        proto_include = pkg_resources.resource_filename('grpc_tools', '_proto')
+        proto_include = grpcio_proto_include()
         argv.append('-I' + proto_include)
 
         return protoc.main(argv)

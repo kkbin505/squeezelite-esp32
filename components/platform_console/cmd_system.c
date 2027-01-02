@@ -23,8 +23,15 @@
 #include "argtable3/argtable3.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#if __has_include("soc/rtc_cntl_reg.h")
 #include "soc/rtc_cntl_reg.h"
+#endif
+#if __has_include("esp_rom_serial_output.h")
+#include "esp_rom_serial_output.h"
+#define esp_rom_uart_tx_wait_idle esp_rom_output_tx_wait_idle
+#else
 #include "esp_rom_uart.h"
+#endif
 #include "cmd_system.h"
 #include "sdkconfig.h"
 #include "esp_partition.h"

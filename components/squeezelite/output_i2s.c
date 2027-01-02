@@ -48,6 +48,7 @@ sure that using rate_delay would fix that
 #include "services.h"
 #include "monitor.h"
 #include "platform_config.h"
+#include "tone.h"
 #include "gpio_exp.h"
 #include "accessors.h"
 #include "equalizer.h"
@@ -457,6 +458,11 @@ void output_init_i2s(log_level level, char *device, unsigned output_buf_size, ch
     i2s_idle_since = pdTICKS_TO_MS(xTaskGetTickCount());    
     services_sleep_setsleeper(i2s_idle_callback);
     
+	// level of connection tones
+	p = config_alloc_get_default(NVS_TYPE_STR, "bt_tone_volume", "7", 0);
+	if (p) tone_set_level(atoi(p));
+	free(p);
+
 	// create task as a FreeRTOS task but uses stack in internal RAM
 	{
 		static DRAM_ATTR StaticTask_t xTaskBuffer __attribute__ ((aligned (4)));
@@ -529,6 +535,7 @@ static void output_thread_i2s(void *arg) {
 	uint32_t fullness = gettime_ms();
 	bool synced;
 	output_state state = OUTPUT_OFF - 1;
+	bool tone = false;
         
 	while (running) {
 			
@@ -557,7 +564,19 @@ static void output_thread_i2s(void *arg) {
 		}
 		state = output.state;
 		
-		if (output.state == OUTPUT_OFF) {
+		// a tone needs the amplifier, even when nothing plays
+		if (tone != tone_active()) {
+			tone = !tone;
+			LOG_INFO("tone %s", tone ? "start" : "end");
+			if (output.state <= OUTPUT_STOPPED && (!jack_mutes_amp || !jack_inserted_svc())) {
+				if (amp_control.gpio != -1 && (tone || output.state == OUTPUT_OFF)) {
+					gpio_set_level_x(amp_control.gpio, tone ? amp_control.active : !amp_control.active);
+				}	
+				adac->speaker(tone);
+			}	
+		}
+		
+		if (output.state == OUTPUT_OFF && !tone) {
 			UNLOCK;
 			if (isI2SStarted) {
 				isI2SStarted = false;
@@ -631,6 +650,9 @@ static void output_thread_i2s(void *arg) {
 		
 		// run equalizer
 		equalizer_process(obuf, oframes * BYTES_PER_FRAME);
+		
+		// add connection tones, regardless of volume
+		tone_mix(obuf, oframes, output.current_sample_rate, BYTES_PER_FRAME);
 
 		// we assume that here we have been able to entirely fill the DMA buffers
 		if (spdif.enabled) {

@@ -54,7 +54,11 @@
 #include "esp_pthread.h"
 #include "esp_system.h"
 #include <mbedtls/version.h>
+#if MBEDTLS_VERSION_MAJOR >= 4
+#include <psa/crypto.h>
+#else
 #include <mbedtls/aes.h>
+#endif
 #include "alac_wrapper.h"
 #endif
 
@@ -108,7 +112,11 @@ typedef struct rtp_s {
 #ifdef WIN32
 	AES_KEY aes;
 #else
+#if MBEDTLS_VERSION_MAJOR >= 4
+	psa_key_id_t aes;
+#else
 	mbedtls_aes_context aes;
+#endif
 #endif
 	bool decrypt;
 	u8_t *decrypt_buf;
@@ -166,7 +174,7 @@ static void 	rtp_thread_func(void *arg);
 #endif	
 
 /*---------------------------------------------------------------------------*/
-static struct alac_codec_s* alac_init(int fmtp[32]) {
+static struct alac_codec_s* alac_init(int fmtp[12]) {
 	struct alac_codec_s *alac;
 	unsigned sample_rate, block_size;
 	unsigned char sample_size, channels;
@@ -243,6 +251,16 @@ rtp_resp_t rtp_init(struct in_addr host, int latency, char *aeskey, char *aesiv,
 		memcpy(ctx->aesiv, aesiv, 16);
 #ifdef WIN32
 		AES_set_decrypt_key((unsigned char*) aeskey, 128, &ctx->aes);
+#elif MBEDTLS_VERSION_MAJOR >= 4
+		psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+		psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+		psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);
+		psa_set_key_algorithm(&attributes, PSA_ALG_CBC_NO_PADDING);
+		psa_crypto_init();
+		if (psa_import_key(&attributes, (unsigned char*) aeskey, 16, &ctx->aes) != PSA_SUCCESS) {
+			LOG_ERROR("[%p]: cannot import AES key", ctx);
+			rc = false;
+		}
 #else
 		memset(&ctx->aes, 0, sizeof(mbedtls_aes_context));
 		mbedtls_aes_setkey_dec(&ctx->aes, (unsigned char*) aeskey, 128);
@@ -252,7 +270,7 @@ rtp_resp_t rtp_init(struct in_addr host, int latency, char *aeskey, char *aesiv,
 	}
 
 	memset(fmtp, 0, sizeof(fmtp));
-	while ((arg = strsep(&fmtpstr, " \t")) != NULL) fmtp[i++] = atoi(arg);
+	while (i < 12 && (arg = strsep(&fmtpstr, " \t")) != NULL) fmtp[i++] = atoi(arg);
 
 	ctx->frame_size = fmtp[1];
 	ctx->frame_duration = (ctx->frame_size * 1000) / RAOP_SAMPLE_RATE;
@@ -321,6 +339,9 @@ void rtp_end(rtp_t *ctx)
 
 	if (ctx->alac_codec) alac_delete_decoder(ctx->alac_codec);
 	if (ctx->decrypt_buf) free(ctx->decrypt_buf);
+#if MBEDTLS_VERSION_MAJOR >= 4
+	if (ctx->decrypt) psa_destroy_key(ctx->aes);
+#endif
 	
 	pthread_mutex_destroy(&ctx->ab_mutex);
 	buffer_release(ctx->audio_buffer);
@@ -420,6 +441,20 @@ static u16_t alac_decode(rtp_t *ctx, s16_t *dest, char *buf, int len) {
 		memcpy(iv, ctx->aesiv, sizeof(iv));
 #ifdef WIN32
 		AES_cbc_encrypt((unsigned char*)buf, ctx->decrypt_buf, aeslen, &ctx->aes, iv, AES_DECRYPT);
+#elif MBEDTLS_VERSION_MAJOR >= 4
+		if (aeslen) {
+			psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+			size_t olen = 0, flen = 0;
+			psa_status_t status = psa_cipher_decrypt_setup(&op, ctx->aes, PSA_ALG_CBC_NO_PADDING);
+			if (!status) status = psa_cipher_set_iv(&op, iv, sizeof(iv));
+			if (!status) status = psa_cipher_update(&op, (uint8_t*) buf, aeslen, (uint8_t*) ctx->decrypt_buf, aeslen, &olen);
+			if (!status) status = psa_cipher_finish(&op, (uint8_t*) ctx->decrypt_buf + olen, aeslen - olen, &flen);
+			if (status) {
+				psa_cipher_abort(&op);
+				LOG_ERROR("[%p]: cannot decrypt packet (%d)", ctx, (int) status);
+				return 0;
+			}
+		}
 #else
 		mbedtls_aes_crypt_cbc(&ctx->aes, MBEDTLS_AES_DECRYPT, aeslen, iv, (unsigned char*) buf, ctx->decrypt_buf);
 #endif

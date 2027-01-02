@@ -8,6 +8,11 @@
 #include "bt_app_core.h"
 #endif
 #include "esp_log.h"
+#include "esp_idf_version.h"
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+#include "esp_app_desc.h"
+#define esp_ota_get_app_description esp_app_get_description
+#endif
 #include "lwip/inet.h"
 #include "monitor.h"
 #include "network_ethernet.h"

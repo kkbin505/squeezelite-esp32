@@ -8,9 +8,14 @@
 #include <lwip/sockets.h>
 #include <errno.h>
 #include <string.h>
+#if __has_include("esp_app_trace.h")
 #include "esp_app_trace.h"
+#endif
 #include "esp_attr.h"
+#include "esp_timer.h"
+#if __has_include("config.h")
 #include "config.h"
+#endif
 #include "nvs_utilities.h"
 #include "platform_esp32.h"
 #include "messaging.h"
